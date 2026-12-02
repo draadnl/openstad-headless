@@ -7,7 +7,13 @@ export default async function handler(
 ) {
   const merged: Record<
     string,
-    { name: string; description: string; image: string }
+    {
+      name: string;
+      description: string;
+      image: string;
+      hidden?: boolean;
+      category?: string;
+    }
   > = { ...CoreWidgetDefinitions };
 
   const apiUrl = process.env.API_URL_INTERNAL || process.env.API_URL || '';
@@ -24,12 +30,16 @@ export default async function handler(
             name?: string;
             description?: string;
             image?: string;
+            category?: unknown;
           };
           merged[key] = {
             name: meta.name || key,
             description: meta.description || '',
             image:
               meta.image || '/widget_preview/resource_overview_preview.png',
+            ...(typeof meta.category === 'string'
+              ? { category: meta.category }
+              : {}),
           };
         }
       }
