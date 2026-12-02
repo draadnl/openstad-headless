@@ -148,7 +148,7 @@ export default function CountdownBarGeneral(
                     <SelectValue placeholder="Selecteer weergave" />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent className="overflow-y-auto max-h-[16rem]">
+                <SelectContent className="overflow-y-auto">
                   <SelectItem key={1} value={'horizontal'}>
                     Naast elkaar
                   </SelectItem>

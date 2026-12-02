@@ -574,3 +574,46 @@ describe('sidenav active style', () => {
     expect(current()).toHaveLength(0);
   });
 });
+
+describe('sidenav scrolling', () => {
+  it('lets the menu list shrink and scroll inside a screen-high nav', () => {
+    renderMenu({});
+    const nav = container.querySelector('nav')!;
+    expect(nav.classList.contains('max-h-screen')).toBe(true);
+    const list = nav.querySelector<HTMLElement>('div.overflow-y-auto')!;
+    expect(list).not.toBeNull();
+    expect(list.classList.contains('min-h-0')).toBe(true);
+    expect(list.classList.contains('flex-1')).toBe(true);
+  });
+
+  it('restores the saved scroll position after navigation', async () => {
+    window.sessionStorage.setItem('openstad-admin-sidenav-scroll', '240');
+    renderMenu({ pathname: '/projects/[project]/export' });
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    const list = container.querySelector<HTMLElement>('div.overflow-y-auto')!;
+    expect(list.scrollTop).toBe(240);
+  });
+
+  it('scrolls the current page item into view', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    renderMenu({ pathname: '/projects/[project]/export' });
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      container.querySelector('[aria-current="page"]')
+    );
+  });
+
+  it('saves the scroll position when the menu scrolls', () => {
+    renderMenu({});
+    const list = container.querySelector<HTMLElement>('div.overflow-y-auto')!;
+    list.scrollTop = 120;
+    act(() => {
+      list.dispatchEvent(new Event('scroll'));
+    });
+    expect(window.sessionStorage.getItem('openstad-admin-sidenav-scroll')).toBe(
+      '120'
+    );
+  });
+});
