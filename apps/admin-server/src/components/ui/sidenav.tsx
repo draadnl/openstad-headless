@@ -4,11 +4,11 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
   AlertTriangle,
-  FolderOpen,
+  Folder,
   LogOut,
   Plug,
   Settings,
-  Users,
+  User,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -69,14 +69,7 @@ export function Sidenav({
               'w-full flex flex-row justify-start',
               narrow ? 'p-0 h-10 w-10 justify-center' : null
             )}>
-            <FolderOpen
-              size="20"
-              className={
-                location.startsWith('/projects')
-                  ? 'text-brand'
-                  : 'text-foreground'
-              }
-            />
+            <Folder size="20" className="text-foreground" />
             {narrow ? '' : 'Projecten'}
           </Button>
         </Link>
@@ -88,14 +81,7 @@ export function Sidenav({
                 'w-full flex flex-row justify-start',
                 narrow ? 'p-0 h-10 w-10 justify-center' : null
               )}>
-              <Users
-                size="20"
-                className={
-                  location.startsWith('/users')
-                    ? 'text-brand'
-                    : 'text-foreground'
-                }
-              />
+              <User size="20" className="text-foreground" />
               {narrow ? '' : 'Gebruikers'}
             </Button>
           </Link>
@@ -108,14 +94,7 @@ export function Sidenav({
                 'w-full flex flex-row justify-start',
                 narrow ? 'p-0 h-10 w-10 justify-center' : null
               )}>
-              <AlertTriangle
-                size="20"
-                className={
-                  location.startsWith('/issues')
-                    ? 'text-brand'
-                    : 'text-foreground'
-                }
-              />
+              <AlertTriangle size="20" className="text-foreground" />
               {narrow ? '' : 'Problemen'}
             </Button>
           </Link>
@@ -128,14 +107,7 @@ export function Sidenav({
                 'w-full flex flex-row justify-start',
                 narrow ? 'p-0 h-10 w-10 justify-center' : null
               )}>
-              <Settings
-                size="20"
-                className={
-                  location.startsWith('/settings')
-                    ? 'text-brand'
-                    : 'text-foreground'
-                }
-              />
+              <Settings size="20" className="text-foreground" />
               {narrow ? '' : 'Instellingen'}
             </Button>
           </Link>
@@ -153,14 +125,7 @@ export function Sidenav({
                   'w-full flex flex-row justify-start',
                   narrow ? 'p-0 h-10 w-10 justify-center' : null
                 )}>
-                <Plug
-                  size="20"
-                  className={
-                    location.startsWith(item.href)
-                      ? 'text-brand'
-                      : 'text-foreground'
-                  }
-                />
+                <Plug size="20" className="text-foreground" />
                 {narrow ? '' : item.label}
               </Button>
             </Link>

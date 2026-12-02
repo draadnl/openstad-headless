@@ -4,7 +4,7 @@ import { act } from 'react';
 import { type Root, createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SidenavProject } from './sidenav-project';
+import { SidenavProject, projectPathSegments } from './sidenav-project';
 
 const routerState = vi.hoisted(() => ({
   router: { pathname: '', query: { project: '2' }, back() {} } as any,
@@ -60,9 +60,9 @@ const linkIn = (g: HTMLElement, label: string) =>
     (a) => a.textContent === label
   )!;
 const isActive = (a: HTMLElement) =>
-  (a.tagName === 'BUTTON' ? a : a.querySelector('button')!).className.includes(
-    'text-secondary-foreground'
-  );
+  a.tagName === 'BUTTON'
+    ? a.getAttribute('data-menu-state') !== 'none'
+    : a.getAttribute('aria-current') === 'page';
 const parentButton = (label: string) =>
   Array.from(
     container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')
@@ -448,5 +448,129 @@ describe('sidenav access', () => {
     expect(isActive(linkIn(groupByHeading('Instellingen'), 'Widgets'))).toBe(
       false
     );
+  });
+});
+
+describe('projectPathSegments', () => {
+  it('returns the parts after the project part', () => {
+    expect(projectPathSegments('/projects/[project]/settings/voting')).toEqual([
+      'settings',
+      'voting',
+    ]);
+    expect(projectPathSegments('/projects/[project]/widgets')).toEqual([
+      'widgets',
+    ]);
+  });
+
+  it('returns an empty array without the prefix', () => {
+    expect(projectPathSegments('/projects')).toEqual([]);
+    expect(projectPathSegments('')).toEqual([]);
+    expect(projectPathSegments('/projects/[project]')).toEqual([]);
+  });
+});
+
+describe('sidenav segment matching', () => {
+  const settings = () => groupByHeading('Instellingen');
+  const data = () => groupByHeading('Input en data');
+
+  it.each([
+    ['comments', 'Reacties', 'Reacties'],
+    ['notifications', 'E-mail instellingen', 'Notificaties'],
+    ['tags', 'Tags', 'Tags'],
+  ])('settings/%s lights only the submenu item', (sub, subLabel, topLabel) => {
+    renderMenu({ pathname: `/projects/[project]/settings/${sub}` });
+    expect(isActive(linkIn(settings(), subLabel))).toBe(true);
+    const top = [...Array.from(container.querySelectorAll('a'))].filter(
+      (a) => a.textContent === topLabel
+    );
+    const topLevel = top.find((a) => a !== linkIn(settings(), subLabel));
+    if (topLevel) expect(isActive(topLevel)).toBe(false);
+  });
+
+  it('settings/comments: top-level Reacties is not active', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/comments' });
+    expect(isActive(linkIn(data(), 'Reacties'))).toBe(false);
+  });
+
+  it('settings/notifications: top-level Notificaties is not active', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/notifications' });
+    expect(isActive(linkIn(settings(), 'Notificaties'))).toBe(false);
+  });
+
+  it('settings/tags: top-level Tags is not active', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/tags' });
+    const tags = Array.from(
+      settings().querySelectorAll<HTMLElement>('a')
+    ).filter((a) => a.textContent === 'Tags');
+    expect(tags).toHaveLength(2);
+    expect(isActive(tags[0])).toBe(true);
+    expect(isActive(tags[1])).toBe(false);
+  });
+
+  it('widgets/comments/[id] lights Widgets, not Reacties', () => {
+    renderMenu({ pathname: '/projects/[project]/widgets/comments/[id]' });
+    expect(isActive(linkIn(settings(), 'Widgets'))).toBe(true);
+    expect(isActive(linkIn(data(), 'Reacties'))).toBe(false);
+  });
+
+  it('widgets/resourcesmap/[id] does not light Inzendingen', () => {
+    renderMenu({ pathname: '/projects/[project]/widgets/resourcesmap/[id]' });
+    expect(isActive(linkIn(data(), 'Inzendingen'))).toBe(false);
+  });
+
+  it('resources/[id]/votes lights Inzendingen, not Stemmen', () => {
+    renderMenu({ pathname: '/projects/[project]/resources/[id]/votes' });
+    expect(isActive(linkIn(data(), 'Inzendingen'))).toBe(true);
+    expect(isActive(linkIn(data(), 'Stemmen'))).toBe(false);
+  });
+
+  it('widgets/choiceguideResults/[id]/settings keeps Instellingen closed and inactive', () => {
+    renderMenu({
+      pathname: '/projects/[project]/widgets/choiceguideResults/[id]/settings',
+    });
+    expect(parentButton('Instellingen').getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+    expect(isActive(parentButton('Instellingen'))).toBe(false);
+    expect(isActive(linkIn(settings(), 'Widgets'))).toBe(true);
+  });
+});
+
+describe('sidenav active style', () => {
+  const current = () => container.querySelectorAll('[aria-current="page"]');
+
+  it.each([
+    '/projects/[project]/widgets',
+    '/projects/[project]/settings/voting',
+    '/projects/[project]/authentication/2fa',
+  ])('has exactly one aria-current item on %s', (pathname) => {
+    renderMenu({ pathname });
+    expect(current()).toHaveLength(1);
+  });
+
+  it('marks the accordion parent as parent without aria-current', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/voting' });
+    const parent = parentButton('Instellingen');
+    expect(parent.getAttribute('data-menu-state')).toBe('parent');
+    expect(parent.closest('[aria-current]')).toBeNull();
+    expect(parent.getAttribute('aria-current')).toBeNull();
+    expect(parent.className).not.toContain('before:bg-primary');
+  });
+
+  it('gives only the current item the blue bar', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/voting' });
+    const link = linkIn(groupByHeading('Instellingen'), 'Stemmen');
+    const button = link.querySelector('button')!;
+    expect(button.getAttribute('data-menu-state')).toBe('current');
+    expect(button.className).toContain('before:bg-primary');
+    const others = Array.from(container.querySelectorAll('button')).filter(
+      (b) => b !== button && b.className.includes('before:bg-primary')
+    );
+    expect(others).toHaveLength(0);
+  });
+
+  it('has no aria-current outside any menu item', () => {
+    renderMenu({ pathname: '/projects/[project]/somewhere-else' });
+    expect(current()).toHaveLength(0);
   });
 });

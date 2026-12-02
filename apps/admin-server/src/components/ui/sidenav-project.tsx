@@ -36,7 +36,6 @@ type MenuItem = {
   label: string;
   path: string;
   icon: LucideIcon;
-  isActive: (location: string) => boolean;
   visible?: boolean;
   submenu?: SubmenuKey;
 };
@@ -68,10 +67,29 @@ export function writeOpenGroups(projectId: string, groups: SubmenuKey[]) {
   } catch {}
 }
 
+export function projectPathSegments(location: string): string[] {
+  const prefix = '/projects/[project]/';
+  if (!location.startsWith(prefix)) return [];
+  return location.slice(prefix.length).split('/').filter(Boolean);
+}
+
 function groupForLocation(location: string): SubmenuKey | null {
-  if (location.includes('/settings')) return 'settings';
-  if (location.includes('/authentication')) return 'authentication';
+  const first = projectPathSegments(location)[0];
+  if (first === 'settings') return 'settings';
+  if (first === 'authentication') return 'authentication';
   return null;
+}
+
+type MenuState = 'current' | 'parent' | 'none';
+
+function menuItemVariant(state: MenuState) {
+  return state === 'none' ? 'ghost' : 'secondary';
+}
+
+function menuItemClassName(state: MenuState) {
+  return state === 'current'
+    ? 'relative overflow-hidden rounded-none before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-primary'
+    : '';
 }
 
 type MenuSection = { heading: string; items: MenuItem[] };
@@ -85,6 +103,11 @@ export function SidenavProject({ className }: { className?: string }) {
   useEffect(() => {
     setLocation(router.pathname);
   }, [router]);
+
+  const segments = projectPathSegments(location);
+  const isSub = (group: SubmenuKey, sub?: string) =>
+    segments[0] === group &&
+    (sub === undefined ? segments.length === 1 : segments[1] === sub);
 
   const projectId = typeof project === 'string' ? project : undefined;
 
@@ -122,51 +145,43 @@ export function SidenavProject({ className }: { className?: string }) {
           label: 'Widgets',
           path: 'widgets',
           icon: AppWindow,
-          isActive: (l) => l.endsWith('/widgets'),
         },
         {
           label: 'Instellingen',
           path: 'settings',
           icon: Settings,
-          isActive: (l) => l.includes('/settings'),
           submenu: 'settings',
         },
         {
           label: 'Authenticatie',
           path: 'authentication',
           icon: Lock,
-          isActive: (l) => l.includes('/authentication'),
           submenu: 'authentication',
         },
         {
           label: 'Tags',
           path: 'tags',
           icon: Tag,
-          isActive: (l) => l.includes('/tags'),
         },
         {
           label: 'Statussen',
           path: 'statuses',
           icon: File,
-          isActive: (l) => l.includes('/statuses'),
         },
         {
           label: 'Stemcodes',
           path: 'unique-codes',
           icon: Binary,
-          isActive: (l) => l.includes('/unique-codes'),
         },
         {
           label: 'Polygonen',
           path: 'areas',
           icon: Map,
-          isActive: (l) => l.includes('/areas'),
         },
         {
           label: 'Notificaties',
           path: 'notifications',
           icon: AlertTriangle,
-          isActive: (l) => l.includes('/notifications'),
         },
       ],
     },
@@ -177,37 +192,31 @@ export function SidenavProject({ className }: { className?: string }) {
           label: 'Statistieken',
           path: 'statistics',
           icon: LineChart,
-          isActive: (l) => l.includes('/statistics'),
         },
         {
           label: 'Inzendingen',
           path: 'resources',
           icon: FileText,
-          isActive: (l) => l.includes('/resources'),
         },
         {
           label: 'Stemmen',
           path: 'votes',
           icon: ThumbsUp,
-          isActive: (l) => l.includes('/votes'),
         },
         {
           label: 'Reacties',
           path: 'comments',
           icon: MessagesSquare,
-          isActive: (l) => l.includes('/comments'),
         },
         {
           label: 'Formulier inzendingen',
           path: 'submissions',
           icon: List,
-          isActive: (l) => l.includes('/submissions'),
         },
         {
           label: 'Keuzewijzer',
           path: 'choiceguide-results',
           icon: SlidersHorizontal,
-          isActive: (l) => l.includes('/choiceguide-results'),
         },
       ],
     },
@@ -218,231 +227,158 @@ export function SidenavProject({ className }: { className?: string }) {
           label: 'Dupliceren',
           path: 'duplicate',
           icon: Copy,
-          isActive: (l) => l.includes('/duplicate'),
           visible: hasAccess,
         },
         {
           label: 'Exporteren',
           path: 'export',
           icon: ExternalLink,
-          isActive: (l) => l.includes('/export'),
           visible: hasAccess,
         },
       ],
     },
   ];
 
-  const renderSettingsSubmenu = () => (
-    <>
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/settings`}>
-          <Button
-            variant={location.endsWith('/settings') ? 'secondary' : 'ghost'}
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">Algemeen</span>
-          </Button>
-        </Link>
-      )}
-      <Link href={`/projects/${project}/settings/voting`}>
+  const renderSubmenuLink = ({
+    href,
+    label,
+    active,
+  }: {
+    href: string;
+    label: string;
+    active: boolean;
+  }) => {
+    const state: MenuState = active ? 'current' : 'none';
+    return (
+      <Link href={href} aria-current={state === 'current' ? 'page' : undefined}>
         <Button
-          variant={
-            location.includes('/settings/voting') ? 'secondary' : 'ghost'
-          }
+          variant={menuItemVariant(state)}
           size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Stemmen</span>
+          data-menu-state={state}
+          className={cn(
+            'w-full flex justify-start pl-8',
+            menuItemClassName(state)
+          )}>
+          <span className="truncate">{label}</span>
         </Button>
       </Link>
-      <Link href={`/projects/${project}/settings/comments`}>
-        <Button
-          variant={
-            location.includes('/settings/comments') ? 'secondary' : 'ghost'
-          }
-          size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Reacties</span>
-        </Button>
-      </Link>
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/settings/users`}>
-          <Button
-            variant={
-              location.includes('/settings/users') ? 'secondary' : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">Archivering</span>
-          </Button>
-        </Link>
-      )}
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/settings/notifications`}>
-          <Button
-            variant={
-              location.includes('/settings/notifications')
-                ? 'secondary'
-                : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">E-mail instellingen</span>
-          </Button>
-        </Link>
-      )}
-      <Link href={`/projects/${project}/settings/resource`}>
-        <Button
-          variant={
-            location.includes('/settings/resource') ? 'secondary' : 'ghost'
-          }
-          size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Inzendingsinstellingen</span>
-        </Button>
-      </Link>
-      <Link href={`/projects/${project}/settings/map`}>
-        <Button
-          variant={location.includes('/settings/map') ? 'secondary' : 'ghost'}
-          size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Kaart instellingen</span>
-        </Button>
-      </Link>
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/settings/alloweddomains`}>
-          <Button
-            variant={
-              location.includes('/settings/alloweddomains')
-                ? 'secondary'
-                : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">Toegestane websites</span>
-          </Button>
-        </Link>
-      )}
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/settings/design`}>
-          <Button
-            variant={
-              location.includes('/settings/design') ? 'secondary' : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">Vormgeving</span>
-          </Button>
-        </Link>
-      )}
-      <Link href={`/projects/${project}/settings/tags`}>
-        <Button
-          variant={location.includes('/settings/tags') ? 'secondary' : 'ghost'}
-          size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Tags</span>
-        </Button>
-      </Link>
-      {externalCertificatesEnabled && (
-        <Link href={`/projects/${project}/settings/certificates`}>
-          <Button
-            variant={
-              location.includes('/settings/certificates')
-                ? 'secondary'
-                : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">TLS Certificaat (SSL)</span>
-          </Button>
-        </Link>
-      )}
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/settings/data-scope`}>
-          <Button
-            variant={
-              location.includes('/settings/data-scope') ? 'secondary' : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">Data via API</span>
-          </Button>
-        </Link>
-      )}
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/settings/api-tokens`}>
-          <Button
-            variant={
-              location.includes('/settings/api-tokens') ? 'secondary' : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">API-tokens</span>
-          </Button>
-        </Link>
-      )}
-    </>
-  );
+    );
+  };
 
-  const renderAuthenticationSubmenu = () => (
-    <>
-      <Link href={`/projects/${project}/authentication`}>
-        <Button
-          variant={location.endsWith('/authentication') ? 'secondary' : 'ghost'}
-          size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Algemeen</span>
-        </Button>
-      </Link>
-      {HasAccess(sessionData) && (
-        <Link href={`/projects/${project}/authentication/2fa`}>
-          <Button
-            variant={
-              location.includes('/authentication/2fa') ? 'secondary' : 'ghost'
-            }
-            size="default"
-            className="w-full flex justify-start pl-8">
-            <span className="truncate">Two Factor Authenticatie</span>
-          </Button>
-        </Link>
-      )}
-      <Link href={`/projects/${project}/authentication/requiredfields`}>
-        <Button
-          variant={
-            location.includes('/authentication/requiredfields')
-              ? 'secondary'
-              : 'ghost'
-          }
-          size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Verplichte velden</span>
-        </Button>
-      </Link>
-      <Link href={`/projects/${project}/authentication/loginpaginas`}>
-        <Button
-          variant={
-            location.includes('/authentication/loginpaginas')
-              ? 'secondary'
-              : 'ghost'
-          }
-          size="default"
-          className="w-full flex justify-start pl-8">
-          <span className="truncate">Login pagina&apos;s</span>
-        </Button>
-      </Link>
-      <Link href={`/projects/${project}/authentication/access-codes`}>
-        <Button
-          variant={
-            location.includes('/authentication/access-codes')
-              ? 'secondary'
-              : 'ghost'
-          }
-          className="w-full flex justify-start pl-8"
-          size="default">
-          <span className="truncate">Toegangscodes</span>
-        </Button>
-      </Link>
-    </>
-  );
+  const renderSettingsSubmenu = () => {
+    const base = `/projects/${project}/settings`;
+    return (
+      <>
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: base,
+            label: 'Algemeen',
+            active: isSub('settings'),
+          })}
+        {renderSubmenuLink({
+          href: `${base}/voting`,
+          label: 'Stemmen',
+          active: isSub('settings', 'voting'),
+        })}
+        {renderSubmenuLink({
+          href: `${base}/comments`,
+          label: 'Reacties',
+          active: isSub('settings', 'comments'),
+        })}
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: `${base}/users`,
+            label: 'Archivering',
+            active: isSub('settings', 'users'),
+          })}
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: `${base}/notifications`,
+            label: 'E-mail instellingen',
+            active: isSub('settings', 'notifications'),
+          })}
+        {renderSubmenuLink({
+          href: `${base}/resource`,
+          label: 'Inzendingsinstellingen',
+          active: isSub('settings', 'resource'),
+        })}
+        {renderSubmenuLink({
+          href: `${base}/map`,
+          label: 'Kaart instellingen',
+          active: isSub('settings', 'map'),
+        })}
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: `${base}/alloweddomains`,
+            label: 'Toegestane websites',
+            active: isSub('settings', 'alloweddomains'),
+          })}
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: `${base}/design`,
+            label: 'Vormgeving',
+            active: isSub('settings', 'design'),
+          })}
+        {renderSubmenuLink({
+          href: `${base}/tags`,
+          label: 'Tags',
+          active: isSub('settings', 'tags'),
+        })}
+        {externalCertificatesEnabled &&
+          renderSubmenuLink({
+            href: `${base}/certificates`,
+            label: 'TLS Certificaat (SSL)',
+            active: isSub('settings', 'certificates'),
+          })}
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: `${base}/data-scope`,
+            label: 'Data via API',
+            active: isSub('settings', 'data-scope'),
+          })}
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: `${base}/api-tokens`,
+            label: 'API-tokens',
+            active: isSub('settings', 'api-tokens'),
+          })}
+      </>
+    );
+  };
+
+  const renderAuthenticationSubmenu = () => {
+    const base = `/projects/${project}/authentication`;
+    return (
+      <>
+        {renderSubmenuLink({
+          href: base,
+          label: 'Algemeen',
+          active: isSub('authentication'),
+        })}
+        {HasAccess(sessionData) &&
+          renderSubmenuLink({
+            href: `${base}/2fa`,
+            label: 'Two Factor Authenticatie',
+            active: isSub('authentication', '2fa'),
+          })}
+        {renderSubmenuLink({
+          href: `${base}/requiredfields`,
+          label: 'Verplichte velden',
+          active: isSub('authentication', 'requiredfields'),
+        })}
+        {renderSubmenuLink({
+          href: `${base}/loginpaginas`,
+          label: "Login pagina's",
+          active: isSub('authentication', 'loginpaginas'),
+        })}
+        {renderSubmenuLink({
+          href: `${base}/access-codes`,
+          label: 'Toegangscodes',
+          active: isSub('authentication', 'access-codes'),
+        })}
+      </>
+    );
+  };
 
   return (
     <nav
@@ -477,8 +413,13 @@ export function SidenavProject({ className }: { className?: string }) {
               </h2>
               {visibleItems.map((item) => {
                 const Icon = item.icon;
-                const active = item.isActive(location);
                 const submenuKey = item.submenu;
+                const active = segments[0] === item.path;
+                const state: MenuState = active
+                  ? submenuKey
+                    ? 'parent'
+                    : 'current'
+                  : 'none';
                 const open = submenuKey
                   ? openGroups.includes(submenuKey)
                   : false;
@@ -505,8 +446,9 @@ export function SidenavProject({ className }: { className?: string }) {
                     {submenuKey ? (
                       <Button
                         type="button"
-                        variant={active ? 'secondary' : 'ghost'}
+                        variant={menuItemVariant(state)}
                         size="default"
+                        data-menu-state={state}
                         aria-expanded={open}
                         aria-controls={`project-submenu-${submenuKey}`}
                         onClick={() => toggleGroup(submenuKey)}
@@ -514,11 +456,17 @@ export function SidenavProject({ className }: { className?: string }) {
                         {content}
                       </Button>
                     ) : (
-                      <Link href={`/projects/${project}/${item.path}`}>
+                      <Link
+                        href={`/projects/${project}/${item.path}`}
+                        aria-current={state === 'current' ? 'page' : undefined}>
                         <Button
-                          variant={active ? 'secondary' : 'ghost'}
+                          variant={menuItemVariant(state)}
                           size="default"
-                          className="w-full flex justify-start">
+                          data-menu-state={state}
+                          className={cn(
+                            'w-full flex justify-start font-normal',
+                            menuItemClassName(state)
+                          )}>
                           {content}
                         </Button>
                       </Link>
