@@ -1,11 +1,12 @@
 import { CoreWidgetDefinitions } from '@/lib/widget-definitions';
 import useSWR from 'swr';
 
-type WidgetDefinitionEntry = {
+export type WidgetDefinitionEntry = {
   name: string;
   description: string;
   image: string;
   hidden?: boolean;
+  category?: string;
 };
 
 export type WidgetDefinitionsMap = Record<string, WidgetDefinitionEntry>;
