@@ -38,8 +38,41 @@ type MenuItem = {
   icon: LucideIcon;
   isActive: (location: string) => boolean;
   visible?: boolean;
-  submenu?: 'settings' | 'authentication';
+  submenu?: SubmenuKey;
 };
+
+type SubmenuKey = 'settings' | 'authentication';
+
+const SUBMENU_KEYS: SubmenuKey[] = ['settings', 'authentication'];
+const storageKey = (projectId: string) =>
+  `openstad-admin-sidenav-open-${projectId}`;
+
+export function readOpenGroups(projectId: string): SubmenuKey[] {
+  try {
+    const parsed = JSON.parse(
+      window.sessionStorage.getItem(storageKey(projectId)) ?? '[]'
+    );
+    if (!Array.isArray(parsed)) return [];
+    return SUBMENU_KEYS.filter((key) => parsed.includes(key));
+  } catch {
+    return [];
+  }
+}
+
+export function writeOpenGroups(projectId: string, groups: SubmenuKey[]) {
+  try {
+    window.sessionStorage.setItem(
+      storageKey(projectId),
+      JSON.stringify(groups)
+    );
+  } catch {}
+}
+
+function groupForLocation(location: string): SubmenuKey | null {
+  if (location.includes('/settings')) return 'settings';
+  if (location.includes('/authentication')) return 'authentication';
+  return null;
+}
 
 type MenuSection = { heading: string; items: MenuItem[] };
 
@@ -47,10 +80,35 @@ export function SidenavProject({ className }: { className?: string }) {
   const router = useRouter();
   const { project } = router.query;
   const [location, setLocation] = useState('');
+  const [openGroups, setOpenGroups] = useState<SubmenuKey[]>([]);
 
   useEffect(() => {
     setLocation(router.pathname);
   }, [router]);
+
+  const projectId = typeof project === 'string' ? project : undefined;
+
+  useEffect(() => {
+    const group = groupForLocation(location);
+    setOpenGroups((prev) => {
+      const base = projectId ? readOpenGroups(projectId) : prev;
+      return group && !base.includes(group) ? [...base, group] : base;
+    });
+  }, [location, projectId]);
+
+  const toggleGroup = (key: SubmenuKey) => {
+    const next = openGroups.includes(key)
+      ? openGroups.filter((k) => k !== key)
+      : [...openGroups, key];
+    setOpenGroups(next);
+    if (projectId) {
+      const manual = readOpenGroups(projectId).filter((k) => k !== key);
+      writeOpenGroups(
+        projectId,
+        next.includes(key) ? [...manual, key] : manual
+      );
+    }
+  };
 
   const sessionData = useContext(SessionContext);
   const externalCertificatesEnabled = useExternalCertificatesEnabled();
@@ -359,7 +417,7 @@ export function SidenavProject({ className }: { className?: string }) {
           <span className="truncate">Verplichte velden</span>
         </Button>
       </Link>
-      <Link href={`/projects/${project}/authentication/loginpaginas `}>
+      <Link href={`/projects/${project}/authentication/loginpaginas`}>
         <Button
           variant={
             location.includes('/authentication/loginpaginas')
@@ -420,35 +478,60 @@ export function SidenavProject({ className }: { className?: string }) {
               {visibleItems.map((item) => {
                 const Icon = item.icon;
                 const active = item.isActive(location);
+                const submenuKey = item.submenu;
+                const open = submenuKey
+                  ? openGroups.includes(submenuKey)
+                  : false;
+                const content = (
+                  <>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Icon size={16} aria-hidden="true" className="shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {submenuKey ? (
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className={cn(
+                          'shrink-0 transition-transform',
+                          open && 'rotate-180'
+                        )}
+                      />
+                    ) : null}
+                  </>
+                );
                 return (
                   <React.Fragment key={item.label}>
-                    <Link href={`/projects/${project}/${item.path}`}>
+                    {submenuKey ? (
                       <Button
+                        type="button"
                         variant={active ? 'secondary' : 'ghost'}
                         size="default"
-                        className={cn(
-                          'w-full flex font-normal',
-                          item.submenu ? 'justify-between' : 'justify-start'
-                        )}>
-                        <span className="flex items-center gap-2 min-w-0">
-                          <Icon
-                            size={16}
-                            aria-hidden="true"
-                            className="shrink-0"
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {item.submenu ? <ChevronDown size={16} /> : null}
+                        aria-expanded={open}
+                        aria-controls={`project-submenu-${submenuKey}`}
+                        onClick={() => toggleGroup(submenuKey)}
+                        className="w-full flex justify-between font-normal">
+                        {content}
                       </Button>
-                    </Link>
-                    {item.submenu === 'settings' &&
-                    location.includes('/settings')
-                      ? renderSettingsSubmenu()
-                      : null}
-                    {item.submenu === 'authentication' &&
-                    location.includes('/authentication')
-                      ? renderAuthenticationSubmenu()
-                      : null}
+                    ) : (
+                      <Link href={`/projects/${project}/${item.path}`}>
+                        <Button
+                          variant={active ? 'secondary' : 'ghost'}
+                          size="default"
+                          className="w-full flex justify-start">
+                          {content}
+                        </Button>
+                      </Link>
+                    )}
+                    {submenuKey && open ? (
+                      <div
+                        id={`project-submenu-${submenuKey}`}
+                        className="flex flex-col gap-2">
+                        {submenuKey === 'settings'
+                          ? renderSettingsSubmenu()
+                          : renderAuthenticationSubmenu()}
+                      </div>
+                    ) : null}
                   </React.Fragment>
                 );
               })}
