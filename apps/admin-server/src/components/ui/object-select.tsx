@@ -51,7 +51,7 @@ export const ObjectListSelect = <T extends { [key: string]: any }>({
           <SelectValue placeholder="Selecteer een optie" />
         </SelectTrigger>
       </FormControl>
-      <SelectContent className="overflow-y-auto max-h-[16rem]">
+      <SelectContent className="overflow-y-auto">
         {hasNoSelectionOption ? (
           <SelectItem
             key={`${field.name}-dynamic-select-option-no-choice`}

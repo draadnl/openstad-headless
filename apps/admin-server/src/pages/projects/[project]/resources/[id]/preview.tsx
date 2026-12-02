@@ -82,7 +82,7 @@ export default function ProjectResourcePreview() {
           <SelectTrigger className="w-full max-w-md">
             <SelectValue placeholder="Kies een widget..." />
           </SelectTrigger>
-          <SelectContent className="overflow-y-auto max-h-[16rem]">
+          <SelectContent className="overflow-y-auto">
             {resourceDetailWidgets.map((w) => (
               <SelectItem key={w.id} value={String(w.id)}>
                 {getWidgetLabel(w, widgetDefinitions)}

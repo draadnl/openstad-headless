@@ -169,7 +169,7 @@ export default function CounterDisplay(
                       <SelectValue placeholder="Hoeveelheid stemmen" />
                     </SelectTrigger>
                   </FormControl>
-                  <SelectContent className="overflow-y-auto max-h-[16rem]">
+                  <SelectContent className="overflow-y-auto">
                     <SelectItem value="resource">Aantal inzendingen</SelectItem>
                     <SelectItem value="vote">Aantal stemmen</SelectItem>
                     <SelectItem value="votedUsers">

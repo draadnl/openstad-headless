@@ -28,7 +28,7 @@ import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useContext } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from './button';
 
@@ -56,6 +56,23 @@ export function readOpenGroups(projectId: string): SubmenuKey[] {
   } catch {
     return [];
   }
+}
+
+const SCROLL_KEY = 'openstad-admin-sidenav-scroll';
+
+export function readMenuScroll(): number {
+  try {
+    const value = Number(window.sessionStorage.getItem(SCROLL_KEY));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function writeMenuScroll(value: number) {
+  try {
+    window.sessionStorage.setItem(SCROLL_KEY, String(Math.round(value)));
+  } catch {}
 }
 
 export function writeOpenGroups(projectId: string, groups: SubmenuKey[]) {
@@ -118,6 +135,20 @@ export function SidenavProject({ className }: { className?: string }) {
       return group && !base.includes(group) ? [...base, group] : base;
     });
   }, [location, projectId]);
+
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const list = listRef.current;
+      if (!list) return;
+      list.scrollTop = readMenuScroll();
+      list
+        .querySelector<HTMLElement>('[aria-current="page"]')
+        ?.scrollIntoView?.({ block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location]);
 
   const toggleGroup = (key: SubmenuKey) => {
     const next = openGroups.includes(key)
@@ -383,7 +414,7 @@ export function SidenavProject({ className }: { className?: string }) {
   return (
     <nav
       className={cn(
-        'fixed -translate-x-72 w-64 border-r border-border min-h-full max-h-screen md:sticky md:-translate-x-0 z-50 bg-background top-0 flex flex-col',
+        'fixed -translate-x-72 w-64 shrink-0 border-r border-border min-h-full max-h-screen md:sticky md:-translate-x-0 z-50 bg-background top-0 flex flex-col',
         className
       )}>
       <div className="flex flex-col items-start justify-center h-24">
@@ -393,7 +424,10 @@ export function SidenavProject({ className }: { className?: string }) {
           </div>
         </button>
       </div>
-      <div className="p-4 flex flex-col gap-4 overflow-y-auto">
+      <div
+        ref={listRef}
+        onScroll={(event) => writeMenuScroll(event.currentTarget.scrollTop)}
+        className="p-4 flex flex-col gap-4 overflow-y-auto [scrollbar-gutter:stable] min-h-0 flex-1">
         {projectMenuSections.map((section, index) => {
           const visibleItems = section.items.filter(
             (item) => item.visible !== false
@@ -487,7 +521,6 @@ export function SidenavProject({ className }: { className?: string }) {
           );
         })}
       </div>
-      <div className="flex-grow"></div>
     </nav>
   );
 }
