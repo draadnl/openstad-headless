@@ -25,10 +25,11 @@ function renderMenu(opts: {
   pathname?: string;
   role?: string;
   certificates?: boolean;
+  project?: string;
 }) {
   routerState.router = {
     pathname: opts.pathname ?? '/projects/[project]/widgets',
-    query: { project: '2' },
+    query: { project: opts.project ?? '2' },
     back() {},
   };
   routerState.certificates = opts.certificates ?? false;
@@ -45,17 +46,38 @@ const groups = () =>
   Array.from(container.querySelectorAll<HTMLElement>('[role="group"]'));
 const headingOf = (g: HTMLElement) => g.querySelector('h2')?.textContent;
 const labelsOf = (g: HTMLElement) =>
-  Array.from(g.querySelectorAll('a')).map((a) => a.textContent);
+  Array.from(g.querySelectorAll('a, button[aria-expanded]')).map(
+    (a) => a.textContent
+  );
 const groupByHeading = (name: string) =>
   groups().find((g) => headingOf(g) === name)!;
 const allLabels = () =>
-  Array.from(container.querySelectorAll('a')).map((a) => a.textContent);
+  Array.from(container.querySelectorAll('a, button[aria-expanded]')).map(
+    (a) => a.textContent
+  );
 const linkIn = (g: HTMLElement, label: string) =>
-  Array.from(g.querySelectorAll('a')).find((a) => a.textContent === label)!;
+  Array.from(g.querySelectorAll<HTMLElement>('a, button[aria-expanded]')).find(
+    (a) => a.textContent === label
+  )!;
 const isActive = (a: HTMLElement) =>
-  a.querySelector('button')!.className.includes('text-secondary-foreground');
+  (a.tagName === 'BUTTON' ? a : a.querySelector('button')!).className.includes(
+    'text-secondary-foreground'
+  );
+const parentButton = (label: string) =>
+  Array.from(
+    container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')
+  ).find((b) => b.textContent === label)!;
+const click = (el: HTMLElement) =>
+  act(() => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+const hrefOf = (label: string) =>
+  Array.from(container.querySelectorAll('a'))
+    .find((a) => a.textContent === label)
+    ?.getAttribute('href');
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -123,18 +145,31 @@ describe('sidenav sections', () => {
     expect(hrefs).toContain('/projects/2/unique-codes');
     expect(hrefs).toContain('/projects/2/export');
   });
+
+  it('does not link the accordion parents', () => {
+    renderMenu({});
+    expect(hrefs()).not.toContain('/projects/2/settings');
+    expect(hrefs()).not.toContain('/projects/2/authentication');
+  });
 });
+
+const hrefs = () =>
+  Array.from(container.querySelectorAll('a')).map((a) =>
+    a.getAttribute('href')
+  );
 
 describe('sidenav icons', () => {
   it('gives each main item exactly one hidden svg icon', () => {
     renderMenu({});
-    const links = Array.from(container.querySelectorAll('[role="group"] a'));
+    const links = Array.from(
+      container.querySelectorAll('[role="group"] a, button[aria-expanded]')
+    );
     expect(links).toHaveLength(16);
     for (const a of links) {
       const svgs = Array.from(a.querySelectorAll('svg')).filter(
         (s) =>
           s.getAttribute('aria-hidden') === 'true' &&
-          !s.classList.contains('lucide-chevron-down')
+          !s.classList.contains('transition-transform')
       );
       expect(svgs, a.textContent ?? '').toHaveLength(1);
     }
@@ -148,6 +183,164 @@ describe('sidenav icons', () => {
     expect(linkIn(settings, 'API-tokens').querySelectorAll('svg')).toHaveLength(
       0
     );
+  });
+});
+
+describe('sidenav accordion', () => {
+  it('starts collapsed on a page outside both groups', () => {
+    renderMenu({});
+    for (const l of ['Instellingen', 'Authenticatie']) {
+      expect(parentButton(l).getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(allLabels()).not.toContain('Algemeen');
+  });
+
+  it('toggles a group on click without navigating', () => {
+    renderMenu({});
+    const btn = parentButton('Authenticatie');
+    expect(btn.closest('a')).toBeNull();
+    click(btn);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('#project-submenu-authentication')).not.toBe(
+      null
+    );
+    expect(hrefOf('Algemeen')).toBe('/projects/2/authentication');
+    click(btn);
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    expect(allLabels()).not.toContain('Algemeen');
+  });
+
+  it('keeps aria-controls pointing at the sub-list', () => {
+    renderMenu({});
+    const btn = parentButton('Instellingen');
+    click(btn);
+    expect(
+      container.querySelector(`#${btn.getAttribute('aria-controls')}`)
+    ).not.toBe(null);
+  });
+
+  it('allows both groups open at once', () => {
+    renderMenu({});
+    click(parentButton('Instellingen'));
+    click(parentButton('Authenticatie'));
+    expect(parentButton('Instellingen').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    expect(parentButton('Authenticatie').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    expect(hrefOf('Stemmen')).toBe('/projects/2/settings/voting');
+    expect(hrefOf('Verplichte velden')).toBe(
+      '/projects/2/authentication/requiredfields'
+    );
+  });
+
+  it('opens the group of the current page by default', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/voting' });
+    expect(parentButton('Instellingen').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    expect(parentButton('Authenticatie').getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+    expect(isActive(parentButton('Instellingen'))).toBe(true);
+    expect(isActive(linkIn(groupByHeading('Instellingen'), 'Stemmen'))).toBe(
+      true
+    );
+  });
+
+  it('lets the current group be collapsed and keeps the parent active', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/voting' });
+    click(parentButton('Instellingen'));
+    expect(parentButton('Instellingen').getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+    expect(isActive(parentButton('Instellingen'))).toBe(true);
+  });
+
+  it('hides the chevron from screen readers and rotates it when open', () => {
+    renderMenu({});
+    const chevron = () =>
+      parentButton('Instellingen').querySelector('svg.transition-transform')!;
+    expect(chevron().getAttribute('aria-hidden')).toBe('true');
+    expect(chevron().getAttribute('class')).not.toContain('rotate-180');
+    click(parentButton('Instellingen'));
+    expect(chevron().getAttribute('class')).toContain('rotate-180');
+  });
+});
+
+describe('sidenav open-state memory', () => {
+  it('does not remember a group that only opened for the current page', () => {
+    renderMenu({ pathname: '/projects/[project]/settings/voting' });
+    click(parentButton('Authenticatie'));
+    expect(
+      JSON.parse(
+        window.sessionStorage.getItem('openstad-admin-sidenav-open-2')!
+      )
+    ).toEqual(['authentication']);
+  });
+
+  const remount = () => {
+    act(() => root.unmount());
+    root = createRoot(container);
+  };
+
+  it('restores a hand-opened group for the same project', () => {
+    renderMenu({});
+    click(parentButton('Authenticatie'));
+    remount();
+    renderMenu({});
+    expect(parentButton('Authenticatie').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+  });
+
+  it('does not leak open groups to another project', () => {
+    renderMenu({});
+    click(parentButton('Authenticatie'));
+    remount();
+    renderMenu({ project: '3' });
+    expect(parentButton('Authenticatie').getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+  });
+
+  it('ignores junk in storage', () => {
+    window.sessionStorage.setItem('openstad-admin-sidenav-open-2', '{oops');
+    renderMenu({});
+    expect(parentButton('Authenticatie').getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+    window.sessionStorage.setItem(
+      'openstad-admin-sidenav-open-2',
+      JSON.stringify(['nope', 'settings'])
+    );
+    remount();
+    renderMenu({});
+    expect(parentButton('Instellingen').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    expect(parentButton('Authenticatie').getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+  });
+
+  it('survives storage that throws', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    renderMenu({ pathname: '/projects/[project]/settings/voting' });
+    expect(parentButton('Instellingen').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    click(parentButton('Authenticatie'));
+    expect(parentButton('Authenticatie').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    vi.restoreAllMocks();
   });
 });
 
@@ -170,7 +363,6 @@ describe('sidenav access', () => {
 
   it('gates the settings submenu items on access', () => {
     const gated = [
-      'Algemeen',
       'Archivering',
       'E-mail instellingen',
       'Toegestane websites',
@@ -182,6 +374,26 @@ describe('sidenav access', () => {
     for (const l of gated) expect(allLabels()).not.toContain(l);
     renderMenu({ role: 'admin', pathname: '/projects/[project]/settings' });
     for (const l of gated) expect(allLabels()).toContain(l);
+  });
+
+  it('hides settings Algemeen for members, like main', () => {
+    renderMenu({
+      role: 'member',
+      pathname: '/projects/[project]/settings/voting',
+    });
+    expect(allLabels()).not.toContain('Algemeen');
+    renderMenu({
+      role: 'admin',
+      pathname: '/projects/[project]/settings/voting',
+    });
+    expect(hrefOf('Algemeen')).toBe('/projects/2/settings');
+  });
+
+  it("links Login pagina's without a trailing space", () => {
+    renderMenu({ pathname: '/projects/[project]/authentication' });
+    expect(hrefOf("Login pagina's")).toBe(
+      '/projects/2/authentication/loginpaginas'
+    );
   });
 
   it('gates Two Factor Authenticatie on access', () => {
