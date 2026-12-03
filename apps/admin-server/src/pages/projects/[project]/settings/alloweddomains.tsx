@@ -10,6 +10,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   getParentDomains,
@@ -161,7 +162,7 @@ export default function ProjectSettingsAllowedDomains() {
             <Heading size="xl">Toegestane websites</Heading>
             <Separator className="my-4" />
 
-            <div className="space-y-4 mb-6">
+            <div className={SETTINGS_COLUMN}>
               <p className="text-gray-500">
                 Hier kun je de URL's instellen waar de widgets van dit project
                 op mogen draaien. Widgets werken alleen op externe websites als
@@ -220,15 +221,11 @@ export default function ProjectSettingsAllowedDomains() {
                   </div>
                 </div>
               )}
-            </div>
 
-            <Heading size="lg" className="mb-3">
-              Handmatig toegevoegde domeinen
-            </Heading>
+              <Heading size="lg">Handmatig toegevoegde domeinen</Heading>
 
-            <div className="grid grid-cols-1 gap-y-2">
               {fields.map((item, index) => (
-                <div key={item.id} className="flex items-center gap-2 max-w-lg">
+                <div key={item.id} className="flex items-center gap-2">
                   <Controller
                     control={control}
                     name={`urls.${index}.url`}
@@ -250,7 +247,7 @@ export default function ProjectSettingsAllowedDomains() {
                   </Button>
                 </div>
               ))}
-              <div className="flex gap-2 mt-2">
+              <div className="flex gap-2">
                 <Button
                   type="button"
                   variant="outline"

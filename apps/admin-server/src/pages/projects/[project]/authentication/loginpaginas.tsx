@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Heading } from '@/components/ui/typography';
 import { useLastDefined } from '@/hooks/use-last-defined';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Copy, Info } from 'lucide-react';
 import { useRouter } from 'next/router';
@@ -397,7 +398,7 @@ export default function ProjectAuthentication() {
                       unieke code inloggen.
                     </FormLabel>
                   </div>
-                  <div className="lg:w-1/2 grid grid-cols-1 gap-4">
+                  <div className={SETTINGS_COLUMN}>
                     <FormField
                       control={form.control}
                       name="UniqueCodeTitle"
@@ -498,7 +499,7 @@ export default function ProjectAuthentication() {
                       dan doet die dat op een een pagina met deze teksten:
                     </FormLabel>
                   </div>
-                  <div className="lg:w-1/2 grid grid-cols-1 gap-4">
+                  <div className={SETTINGS_COLUMN}>
                     <FormField
                       control={form.control}
                       name="UrlTitle"
@@ -667,7 +668,7 @@ export default function ProjectAuthentication() {
                       je hebt ontvangen.
                     </FormLabel>
                   </div>
-                  <div className="lg:w-1/2 grid grid-cols-1 gap-4">
+                  <div className={SETTINGS_COLUMN}>
                     <div>
                       <FormLabel>
                         Teksten voor de eerste pagina (invoeren telefoonnummer):
@@ -934,7 +935,7 @@ export default function ProjectAuthentication() {
                       wachtwoord inloggen.
                     </FormLabel>
                   </div>
-                  <div className="lg:w-1/2 grid grid-cols-1 gap-4">
+                  <div className={SETTINGS_COLUMN}>
                     <FormField
                       control={form.control}
                       name="LocalTitle"

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/save-controller';
 import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Switch from '@radix-ui/react-switch';
 import { AlertTriangle } from 'lucide-react';
@@ -275,11 +276,11 @@ export default function ProjectSettingsDataScope() {
             <Form {...form}>
               <form
                 onSubmit={(event) => event.preventDefault()}
-                className="w-full lg:w-5/6">
+                className={SETTINGS_COLUMN}>
                 <Heading size="xl">Data via API</Heading>
-                <Separator className="my-4" />
+                <Separator />
 
-                <Alert className="mb-6 border-yellow-400 bg-yellow-50">
+                <Alert className="border-yellow-400 bg-yellow-50">
                   <AlertTriangle className="h-4 w-4 text-yellow-600" />
                   <AlertTitle className="text-yellow-800">
                     Let op: persoonsgegevens

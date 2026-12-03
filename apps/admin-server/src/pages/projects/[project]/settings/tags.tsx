@@ -11,6 +11,7 @@ import { Heading } from '@/components/ui/typography';
 import { useProject } from '@/hooks/use-project';
 import useTags from '@/hooks/use-tags';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/router';
 import { useCallback } from 'react';
@@ -99,7 +100,7 @@ export default function ProjectSettingsTags() {
 
             <Spacer />
 
-            <div className="grid gap-4">
+            <div className={SETTINGS_COLUMN}>
               <CheckboxList
                 form={form}
                 fieldName="tags"

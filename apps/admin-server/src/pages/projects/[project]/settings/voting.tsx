@@ -23,6 +23,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN, SETTINGS_PAIR } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Switch from '@radix-ui/react-switch';
 import { useRouter } from 'next/router';
@@ -182,12 +183,12 @@ export default function ProjectSettingsVoting() {
           <Form {...form} className="p-6 bg-white rounded-md">
             <Heading size="xl">Stemmen</Heading>
             <Separator className="my-4" />
-            <div className="lg:w-fit grid grid-cols-1 lg:grid-cols-2 gap-x-4 gap-y-8">
+            <div className={SETTINGS_COLUMN}>
               <FormField
                 control={form.control}
                 name="isViewable"
                 render={({ field }) => (
-                  <FormItem className="col-span-1">
+                  <FormItem>
                     <FormLabel>
                       Kunnen bezoekers het aantal stemmen op een inzending zien?
                     </FormLabel>
@@ -207,7 +208,7 @@ export default function ProjectSettingsVoting() {
                 control={form.control}
                 name="isActive"
                 render={({ field }) => (
-                  <FormItem className="col-span-1">
+                  <FormItem>
                     <FormLabel>
                       Kunnen bezoekers stemmen op een inzending?
                     </FormLabel>
@@ -227,7 +228,7 @@ export default function ProjectSettingsVoting() {
                 control={form.control}
                 name="withExisting"
                 render={({ field }) => (
-                  <FormItem className="col-span-full">
+                  <FormItem>
                     <FormLabel>
                       Wat moet er gebeuren als iemand twee keer stemt op
                       dezelfde inzending?
@@ -255,7 +256,7 @@ export default function ProjectSettingsVoting() {
                 control={form.control}
                 name="requiredUserRole"
                 render={({ field }) => (
-                  <FormItem className="col-span-1">
+                  <FormItem>
                     <FormLabel>Welke gebruikers mogen stemmen?</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
@@ -280,7 +281,7 @@ export default function ProjectSettingsVoting() {
                 control={form.control}
                 name="voteType"
                 render={({ field }) => (
-                  <FormItem className="col-span-1">
+                  <FormItem>
                     <FormLabel>
                       Wat voor soort stem kunnen bezoekers uitbrengen?
                     </FormLabel>
@@ -312,110 +313,109 @@ export default function ProjectSettingsVoting() {
                 )}
               />
               {(fieldValue === 'countPerTag' || fieldValue === 'count') && (
-                <FormField
-                  control={form.control}
-                  name="minResources"
-                  render={({ field }) => (
-                    <FormItem className="col-span-1">
-                      <FormLabel>
-                        Wat is de minimum hoeveelheid inzendingen
-                        {form.watch('voteType') === 'countPerTag'
-                          ? ' per tag(groep) '
-                          : ' '}
-                        waar iemand op kan stemmen?
-                        <InfoDialog
-                          content={
-                            'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Aantallen, Aantal per tag(groep) of Begroten per tag(groep)'
-                          }
-                        />
-                      </FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="1" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-              {(fieldValue === 'countPerTag' || fieldValue === 'count') && (
-                <FormField
-                  control={form.control}
-                  name="maxResources"
-                  render={({ field }) => (
-                    <FormItem className="col-span-1">
-                      <FormLabel>
-                        Wat is de maximum hoeveelheid inzendingen
-                        {form.watch('voteType') === 'countPerTag'
-                          ? ' per tag(groep) '
-                          : ' '}
-                        waar iemand op kan stemmen?
-                        <InfoDialog
-                          content={
-                            'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Aantallen, Aantal per tag(groep) of Begroten per tag(groep'
-                          }
-                        />
-                      </FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="100" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-              {(fieldValue === 'budgetingPerTag' ||
-                fieldValue === 'budgeting') && (
-                <FormField
-                  control={form.control}
-                  name="minBudget"
-                  render={({ field }) => (
-                    <FormItem className="col-span-1">
-                      <FormLabel>
-                        Wat is het minimum budget
-                        {form.watch('voteType') === 'budgetingPerTag'
-                          ? ' per tag(groep)'
-                          : ' '}
-                        ?
-                        <InfoDialog
-                          content={
-                            'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Budgeting, Begroten per tag(groep) '
-                          }
-                        />
-                      </FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="1" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className={SETTINGS_PAIR}>
+                  <FormField
+                    control={form.control}
+                    name="minResources"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Wat is de minimum hoeveelheid inzendingen
+                          {form.watch('voteType') === 'countPerTag'
+                            ? ' per tag(groep) '
+                            : ' '}
+                          waar iemand op kan stemmen?
+                          <InfoDialog
+                            content={
+                              'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Aantallen, Aantal per tag(groep) of Begroten per tag(groep)'
+                            }
+                          />
+                        </FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="1" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="maxResources"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Wat is de maximum hoeveelheid inzendingen
+                          {form.watch('voteType') === 'countPerTag'
+                            ? ' per tag(groep) '
+                            : ' '}
+                          waar iemand op kan stemmen?
+                          <InfoDialog
+                            content={
+                              'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Aantallen, Aantal per tag(groep) of Begroten per tag(groep'
+                            }
+                          />
+                        </FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="100" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               )}
               {(fieldValue === 'budgetingPerTag' ||
                 fieldValue === 'budgeting') && (
-                <FormField
-                  control={form.control}
-                  name="maxBudget"
-                  render={({ field }) => (
-                    <FormItem className="col-span-1">
-                      <FormLabel>
-                        Wat is het maximum budget
-                        {form.watch('voteType') === 'budgetingPerTag'
-                          ? ' per tag(groep)'
-                          : ' '}
-                        ?
-                        <InfoDialog
-                          content={
-                            'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Budgeting, Begroten per tag(groep) '
-                          }
-                        />
-                      </FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="100" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className={SETTINGS_PAIR}>
+                  <FormField
+                    control={form.control}
+                    name="minBudget"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Wat is het minimum budget
+                          {form.watch('voteType') === 'budgetingPerTag'
+                            ? ' per tag(groep)'
+                            : ' '}
+                          ?
+                          <InfoDialog
+                            content={
+                              'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Budgeting, Begroten per tag(groep) '
+                            }
+                          />
+                        </FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="1" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="maxBudget"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Wat is het maximum budget
+                          {form.watch('voteType') === 'budgetingPerTag'
+                            ? ' per tag(groep)'
+                            : ' '}
+                          ?
+                          <InfoDialog
+                            content={
+                              'Dit veld is alleen beschikbaar als één van de volgende types gekozen is: Budgeting, Begroten per tag(groep) '
+                            }
+                          />
+                        </FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="100" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               )}
             </div>
           </Form>

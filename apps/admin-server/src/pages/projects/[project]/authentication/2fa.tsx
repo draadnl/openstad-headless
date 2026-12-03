@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Heading } from '@/components/ui/typography';
 import { useLastDefined } from '@/hooks/use-last-defined';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useState } from 'react';
@@ -176,7 +177,7 @@ export default function ProjectAuthentication2FA() {
           <Form {...form} className="p-6 bg-white rounded-md">
             <Heading size="xl">Tweestapsverificatie</Heading>
             <Separator className="my-4" />
-            <div className="space-y-4 lg:w-1/2">
+            <div className={SETTINGS_COLUMN}>
               <div>
                 <FormLabel>
                   Gebruikers met de onderstaande rollen moeten inloggen met
@@ -188,8 +189,8 @@ export default function ProjectAuthentication2FA() {
                 control={form.control}
                 name="twoFactorRoles"
                 render={() => (
-                  <FormItem className="col-span-full">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <FormItem>
+                    <div className="grid grid-cols-1 gap-4">
                       {twoFactorRoles.map((item) => (
                         <FormField
                           key={item.id}

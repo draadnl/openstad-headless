@@ -17,6 +17,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN, SETTINGS_WIDE } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/router';
 import Prism from 'prismjs';
@@ -160,7 +161,7 @@ export default function ProjectSettingsDesign() {
           <Form {...form} className="p-6 bg-white rounded-md">
             <Heading size="xl">Vormgeving</Heading>
             <Separator className="my-4" />
-            <div className="w-5/6 grid grid-cols-1 lg:grid-cols-1 gap-x-4 gap-y-8">
+            <div className={SETTINGS_COLUMN}>
               <Heading size="lg">CSS URL&apos;s</Heading>
               {fields.map((item, index) => (
                 <div key={item.id} className="flex gap-2 items-center">
@@ -190,12 +191,14 @@ export default function ProjectSettingsDesign() {
                 variant="default">
                 + URL toevoegen
               </Button>
+            </div>
 
+            <div className={`${SETTINGS_WIDE} mt-6`}>
               <FormField
                 control={form.control}
                 name="cssCustom"
                 render={({ field }) => (
-                  <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                  <FormItem className="flex flex-col">
                     <FormLabel>Schrijf hier je eigen css</FormLabel>
                     <FormControl>
                       <div className="editor">

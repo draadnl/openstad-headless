@@ -35,6 +35,7 @@ import {
   WithWhitelistedEmailsProps,
   withWhitelistedEmails,
 } from '@/lib/server-side-props-definition';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -168,7 +169,7 @@ export default function ProjectSettingsNotifications({
           <Form {...form} className="p-6 bg-white rounded-md">
             <Heading size="xl">E-mail instellingen</Heading>
             <Separator className="my-4" />
-            <div className="lg:w-fit grid grid-cols-1 gap-6">
+            <div className={SETTINGS_COLUMN}>
               <FormField
                 control={form.control}
                 name="fromAddress"
@@ -315,7 +316,7 @@ export default function ProjectSettingsNotifications({
                   </FormItem>
                 )}
               />
-              <div className="grid grid-cols-1 gap-0 mt-4">
+              <div className="grid grid-cols-1 gap-0">
                 {showConsentWarning && (
                   <Alert variant="warning">
                     <AlertTitle>Let op!</AlertTitle>

@@ -17,6 +17,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN, SETTINGS_PAIR } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Switch from '@radix-ui/react-switch';
 import { useRouter } from 'next/router';
@@ -151,12 +152,12 @@ export default function ProjectSettingsComments() {
           <Form {...form} className="p-6 bg-white rounded-md">
             <Heading size="xl">Reacties</Heading>
             <Separator className="my-4" />
-            <div className="w-5/6 grid grid-cols-1 lg:grid-cols-1 gap-x-4 gap-y-8">
+            <div className={SETTINGS_COLUMN}>
               <FormField
                 control={form.control}
                 name="canComment"
                 render={({ field }) => (
-                  <FormItem className="col-span-1">
+                  <FormItem>
                     <FormLabel>
                       Is het mogelijk om reacties te plaatsen?
                     </FormLabel>
@@ -180,7 +181,7 @@ export default function ProjectSettingsComments() {
                     control={form.control}
                     name="canReply"
                     render={({ field }) => (
-                      <FormItem className="col-span-1">
+                      <FormItem>
                         <FormLabel>
                           Is het mogelijk om op reacties te reageren?
                         </FormLabel>
@@ -201,7 +202,7 @@ export default function ProjectSettingsComments() {
                     control={form.control}
                     name="canLike"
                     render={({ field }) => (
-                      <FormItem className="col-span-1">
+                      <FormItem>
                         <FormLabel>
                           Is het mogelijk om reacties te liken? (positieve
                           stemmen)
@@ -223,7 +224,7 @@ export default function ProjectSettingsComments() {
                     control={form.control}
                     name="canDislike"
                     render={({ field }) => (
-                      <FormItem className="col-span-1">
+                      <FormItem>
                         <FormLabel>
                           Is het mogelijk om reacties te disliken? (negatieve
                           stemmen)
@@ -241,46 +242,48 @@ export default function ProjectSettingsComments() {
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="descriptionMinLength"
-                    render={({ field }) => (
-                      <FormItem className="col-span-full md:col-span-1 flex flex-col">
-                        <FormLabel>
-                          Minimaal aantal karakters dat een bezoeker moet
-                          invoeren bij een reactie
-                        </FormLabel>
-                        <FormControl>
-                          <Input type="number" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className={SETTINGS_PAIR}>
+                    <FormField
+                      control={form.control}
+                      name="descriptionMinLength"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>
+                            Minimaal aantal karakters dat een bezoeker moet
+                            invoeren bij een reactie
+                          </FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                  <FormField
-                    control={form.control}
-                    name="descriptionMaxLength"
-                    render={({ field }) => (
-                      <FormItem className="col-span-full md:col-span-1 flex flex-col">
-                        <FormLabel>
-                          Maximaal aantal karakters dat een bezoeker mag
-                          invoeren bij een reactie
-                        </FormLabel>
-                        <FormControl>
-                          <Input type="number" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                    <FormField
+                      control={form.control}
+                      name="descriptionMaxLength"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>
+                            Maximaal aantal karakters dat een bezoeker mag
+                            invoeren bij een reactie
+                          </FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                 </>
               ) : (
                 <FormField
                   control={form.control}
                   name="closedText"
                   render={({ field }) => (
-                    <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                    <FormItem className="flex flex-col">
                       <FormLabel>
                         Tekst &apos;U kunt nu niet reageren&apos;
                       </FormLabel>
@@ -297,7 +300,7 @@ export default function ProjectSettingsComments() {
                 control={form.control}
                 name="adminLabel"
                 render={({ field }) => (
-                  <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                  <FormItem className="flex flex-col">
                     <FormLabel>
                       Label bij reacties van beheerders
                       <InfoDialog
@@ -316,7 +319,7 @@ export default function ProjectSettingsComments() {
                 control={form.control}
                 name="editorLabel"
                 render={({ field }) => (
-                  <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                  <FormItem className="flex flex-col">
                     <FormLabel>
                       Label bij reacties van Editors
                       <InfoDialog

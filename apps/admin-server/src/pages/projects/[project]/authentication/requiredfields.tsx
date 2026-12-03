@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Heading } from '@/components/ui/typography';
 import { useLastDefined } from '@/hooks/use-last-defined';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import cloneDeep from 'lodash/cloneDeep';
 import { Copy, Info } from 'lucide-react';
@@ -361,7 +362,7 @@ export default function ProjectAuthenticationRequiredFields() {
               <Form {...userForm} className="p-6 bg-white rounded-md">
                 <Heading size="xl">Verplichte velden</Heading>
                 <Separator className="my-4" />
-                <div className="space-y-4 lg:w-1/2">
+                <div className={SETTINGS_COLUMN}>
                   <div>
                     <FormLabel>
                       Een nieuwe gebruiker moet de volgende velden invullen:
@@ -372,8 +373,8 @@ export default function ProjectAuthenticationRequiredFields() {
                     control={userForm.control}
                     name="requiredUserFields"
                     render={() => (
-                      <FormItem className="col-span-full">
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <FormItem>
+                        <div className="grid grid-cols-1 gap-4">
                           {requiredUserFields.map((item) => (
                             <FormField
                               key={item.id}
@@ -429,7 +430,7 @@ export default function ProjectAuthenticationRequiredFields() {
                           aanpassen.
                         </FormLabel>
                       </div>
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4">
                         {requiredUserFields.map((item) => {
                           const fieldValue =
                             userForm.getValues('requiredUserFieldsLabels')[
@@ -562,7 +563,7 @@ export default function ProjectAuthenticationRequiredFields() {
                   Verplichte velden voor anonieme gebruikers
                 </Heading>
                 <Separator className="my-4" />
-                <div className="space-y-4 lg:w-1/2">
+                <div className={SETTINGS_COLUMN}>
                   <div>
                     <FormLabel>
                       Een anonieme gebruiker moet de volgende velden invullen:
@@ -573,8 +574,8 @@ export default function ProjectAuthenticationRequiredFields() {
                     control={anonymousForm.control}
                     name="requiredUserFields"
                     render={() => (
-                      <FormItem className="col-span-full">
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <FormItem>
+                        <div className="grid grid-cols-1 gap-4">
                           {requiredUserFields.map((item) => (
                             <FormField
                               key={item.id}
@@ -630,7 +631,7 @@ export default function ProjectAuthenticationRequiredFields() {
                           aanpassen.
                         </FormLabel>
                       </div>
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4">
                         {requiredUserFields.map((item) => {
                           const fieldValue =
                             anonymousForm.getValues('requiredUserFieldsLabels')[
