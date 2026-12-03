@@ -1,31 +1,38 @@
 import { Button } from '@/components/ui/button';
+import { useClampPage, useFetchReady } from '@/hooks/use-overview-state';
 import { useUsers, type userType } from '@/hooks/use-users';
+import {
+  DEFAULT_USER_PAGE_SIZE,
+  USER_PAGE_SIZE_OPTIONS,
+  type UserSortField,
+  useUsersOverviewState,
+} from '@/hooks/use-users-overview-state';
 import { ChevronLeft, ChevronRight, Loader, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useDebouncedValue } from 'rooks';
 import * as XLSX from 'xlsx';
 
 import { PageLayout } from '../../components/ui/page-layout';
 import { ListHeading, Paragraph } from '../../components/ui/typography';
 
-const PAGE_SIZE_OPTIONS: number[] = [25, 50, 100, 250, 500];
-const DEFAULT_PAGE_SIZE = 25;
+const DEFAULT_PAGE_SIZE = DEFAULT_USER_PAGE_SIZE;
 const SEARCH_DEBOUNCE_MS = 600;
-const USER_SORT_FIELDS = ['email', 'name', 'postcode'] as const;
-type UserSortField = (typeof USER_SORT_FIELDS)[number];
-type SortDirection = 'asc' | 'desc';
 
 export default function Users() {
   const router = useRouter();
-  const [currentPage, setCurrentPage] = useState(0);
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
-  const [showAll, setShowAll] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortField, setSortField] = useState<UserSortField>('name');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  const [overview, patchOverview, hydrated] = useUsersOverviewState();
+  const {
+    currentPage,
+    pageSize,
+    showAll,
+    searchQuery,
+    sortField,
+    sortDirection,
+  } = overview;
   const [apiSearch] = useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS);
+  const ready = useFetchReady(hydrated, searchQuery, apiSearch);
 
   const { data, metadata, isValidating, fetchAll } = useUsers({
     page: currentPage,
@@ -35,6 +42,7 @@ export default function Users() {
     uniqueByIdpUser: true,
     excludeAnonymous: true,
     hideMembersWithoutEmail: true,
+    enabled: ready,
   });
   const lastDataRef = useRef<userType[] | null>(null);
 
@@ -53,12 +61,12 @@ export default function Users() {
   useEffect(() => {
     if (!showAll || !metadata?.totalCount) return;
     if (pageSize === metadata.totalCount) return;
-    setPageSize(metadata.totalCount);
-  }, [metadata?.totalCount, pageSize, showAll]);
+    patchOverview({ pageSize: metadata.totalCount });
+  }, [metadata?.totalCount, pageSize, showAll, patchOverview]);
 
-  useEffect(() => {
-    setCurrentPage(0);
-  }, [apiSearch, pageSize]);
+  useClampPage(currentPage, metadata?.pageCount ?? 0, (last) =>
+    patchOverview({ currentPage: last })
+  );
 
   if (!data && !lastDataRef.current) return null;
 
@@ -80,30 +88,31 @@ export default function Users() {
 
   function handlePageSizeChange(value: string) {
     if (value === 'all') {
-      setShowAll(true);
-      setPageSize(
-        Math.max(
+      patchOverview({
+        showAll: true,
+        pageSize: Math.max(
           metadata?.totalCount ??
             lastDataRef.current?.length ??
             DEFAULT_PAGE_SIZE,
           1
-        )
-      );
+        ),
+        currentPage: 0,
+      });
       return;
     }
 
-    setShowAll(false);
-    setPageSize(Number(value));
+    patchOverview({ showAll: false, pageSize: Number(value), currentPage: 0 });
   }
 
   function handleSort(field: UserSortField) {
     if (field === sortField) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      patchOverview({
+        sortDirection: sortDirection === 'asc' ? 'desc' : 'asc',
+        currentPage: 0,
+      });
     } else {
-      setSortField(field);
-      setSortDirection('asc');
+      patchOverview({ sortField: field, sortDirection: 'asc', currentPage: 0 });
     }
-    setCurrentPage(0);
   }
 
   function getSortButtonClass(field: UserSortField) {
@@ -148,7 +157,9 @@ export default function Users() {
               placeholder="Zoeken..."
               autoFocus
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) =>
+                patchOverview({ searchQuery: e.target.value, currentPage: 0 })
+              }
             />
           </div>
 
@@ -222,7 +233,7 @@ export default function Users() {
                       className="p-2 rounded border"
                       value={showAll ? 'all' : pageSize}
                       onChange={(e) => handlePageSizeChange(e.target.value)}>
-                      {PAGE_SIZE_OPTIONS.map((size) => (
+                      {USER_PAGE_SIZE_OPTIONS.map((size) => (
                         <option key={size} value={size}>
                           {size}
                         </option>
@@ -237,9 +248,9 @@ export default function Users() {
                         variant="outline"
                         size="sm"
                         onClick={() =>
-                          setCurrentPage((currentPage) =>
-                            Math.max(0, currentPage - 1)
-                          )
+                          patchOverview({
+                            currentPage: Math.max(0, currentPage - 1),
+                          })
                         }
                         disabled={metadata.page <= 0}>
                         <ChevronLeft className="w-4 h-4" />
@@ -250,9 +261,12 @@ export default function Users() {
                         variant="outline"
                         size="sm"
                         onClick={() =>
-                          setCurrentPage((currentPage) =>
-                            Math.min(metadata.pageCount - 1, currentPage + 1)
-                          )
+                          patchOverview({
+                            currentPage: Math.min(
+                              metadata.pageCount - 1,
+                              currentPage + 1
+                            ),
+                          })
                         }
                         disabled={metadata.page >= metadata.pageCount - 1}>
                         Volgende

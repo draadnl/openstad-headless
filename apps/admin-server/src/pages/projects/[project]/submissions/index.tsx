@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
 import useSubmissions from '@/hooks/use-submission';
+import { useSubmissionsOverviewState } from '@/hooks/use-submissions-overview-state';
 import useUsers from '@/hooks/use-users';
 import { useWidgetsHook } from '@/hooks/use-widgets';
 import { exportSubmissionsToCSV } from '@/lib/export-helpers/submissions-export';
@@ -40,19 +41,6 @@ export default function ProjectSubmissions() {
   const { project } = router.query;
   const { data, remove } = useSubmissions(project as string);
 
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortField, setSortField] = useState<string>('createdAt');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-  const [selectedItems, setSelectedItems] = useState<number[]>([]);
-
-  const [activeWidget, setActiveWidget] = useState('0');
-  const [allWidgets, setAllWidgets] = useState<{ id: number; name: string }[]>(
-    []
-  );
-
-  const [selectedWidget, setSelectedWidget] = useState<any>(null);
-
   const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
@@ -62,7 +50,7 @@ export default function ProjectSubmissions() {
   const { data: usersData } = useUsers();
   const { data: widgetData } = useWidgetsHook(project as string);
 
-  useEffect(() => {
+  const allWidgets = useMemo(() => {
     if (!!data && !!widgetData) {
       let widgets: { id: number; name: string }[] = [];
 
@@ -83,18 +71,36 @@ export default function ProjectSubmissions() {
         }
       });
 
-      setAllWidgets(widgets);
+      return widgets;
     }
+    return null;
   }, [data, widgetData]);
 
-  const selectClick = (value: any) => {
-    const ID = value !== '0' ? value?.split(' - ')[0] : '0';
-    setActiveWidget(value);
+  const {
+    overview,
+    patchOverview,
+    selectedItems,
+    setSelectedItems,
+    selectWidget,
+  } = useSubmissionsOverviewState(allWidgets);
+  const {
+    filterSearchType,
+    searchTerm,
+    sortField,
+    sortDirection,
+    activeWidget,
+  } = overview;
 
-    const selectedWidget = widgetData.find(
-      (widget: any) => widget.id.toString() === ID
+  const selectedWidget = useMemo(() => {
+    if (activeWidget === '0' || !widgetData) return null;
+    const ID = activeWidget.split(' - ')[0];
+    return (
+      widgetData.find((widget: any) => widget.id.toString() === ID) ?? null
     );
-    setSelectedWidget(selectedWidget);
+  }, [activeWidget, widgetData]);
+
+  const selectClick = (value: any) => {
+    selectWidget(value);
   };
 
   const filteredSubmissions = useMemo(() => {
@@ -173,10 +179,14 @@ export default function ProjectSubmissions() {
 
   const handleSort = (field: string) => {
     if (field === sortField) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      patchOverview({
+        sortDirection: sortDirection === 'asc' ? 'desc' : 'asc',
+      });
     } else {
-      setSortField(field);
-      setSortDirection(field === 'createdAt' ? 'desc' : 'asc');
+      patchOverview({
+        sortField: field,
+        sortDirection: field === 'createdAt' ? 'desc' : 'asc',
+      });
     }
   };
 
@@ -276,7 +286,9 @@ export default function ProjectSubmissions() {
               <select
                 className="p-2 rounded"
                 value={filterSearchType}
-                onChange={(e) => setFilterSearchType(e.target.value)}>
+                onChange={(e) =>
+                  patchOverview({ filterSearchType: e.target.value })
+                }>
                 <option value="">Alles</option>
                 <option value="id">Widget ID</option>
                 <option value="user">Gebruiker ID</option>
@@ -288,7 +300,7 @@ export default function ProjectSubmissions() {
                 className="p-2 rounded"
                 placeholder="Zoeken..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => patchOverview({ searchTerm: e.target.value })}
               />
             </div>
           </div>

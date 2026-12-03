@@ -1,14 +1,14 @@
 import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
 import { Button } from '@/components/ui/button';
 import { PageLayout } from '@/components/ui/page-layout';
-import { searchTable, sortTable } from '@/components/ui/sortTable';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
 import useAccessCodes from '@/hooks/use-access-codes';
+import { useClientOverview } from '@/hooks/use-client-overview';
 import { exportToXLSX } from '@/lib/export-helpers/xlsx-export';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import toast from 'react-hot-toast';
 
 export default function ProjectCodes() {
@@ -18,9 +18,16 @@ export default function ProjectCodes() {
     project as string
   );
 
-  const [filterData, setFilterData] = useState(accesscodes?.data);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const debouncedSearchTable = searchTable(setFilterData, filterSearchType);
+  const startData = useMemo(
+    () => [...(accesscodes?.data || [])].sort((a: any, b: any) => a.id - b.id),
+    [accesscodes]
+  );
+  const {
+    rows: filterData,
+    state,
+    patch,
+    sortButton,
+  } = useClientOverview(startData);
 
   function transform() {
     const keyMap: Record<string, string> = {
@@ -39,13 +46,6 @@ export default function ProjectCodes() {
       keyMap
     );
   }
-
-  useEffect(() => {
-    let codes = accesscodes?.data || [];
-    codes = codes?.sort((a: any, b: any) => a.id - b.id);
-
-    setFilterData(codes);
-  }, [accesscodes]);
 
   if (!accesscodes?.data) return null;
 
@@ -90,7 +90,8 @@ export default function ProjectCodes() {
             </p>
             <select
               className="p-2 rounded"
-              onChange={(e) => setFilterSearchType(e.target.value)}>
+              value={state.filterSearchType}
+              onChange={(e) => patch({ filterSearchType: e.target.value })}>
               <option value="">Alles</option>
               <option value="id">ID</option>
               <option value="code">Code</option>
@@ -99,35 +100,18 @@ export default function ProjectCodes() {
               type="text"
               className="p-2 rounded"
               placeholder="Zoeken..."
-              onChange={(e) =>
-                debouncedSearchTable(
-                  e.target.value,
-                  filterData,
-                  accesscodes?.data
-                )
-              }
+              value={state.searchTerm}
+              onChange={(e) => patch({ searchTerm: e.target.value })}
             />
           </div>
 
           <div className="p-6 bg-white rounded-md clear-right">
             <div className="grid grid-cols-1 lg:grid-cols-3 items-center py-2 px-2 border-b border-border">
               <ListHeading className="hidden lg:flex truncate">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('id', e, filterData))
-                  }>
-                  ID
-                </button>
+                <button {...sortButton('id')}>ID</button>
               </ListHeading>
               <ListHeading className="flex truncate">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('code', e, filterData))
-                  }>
-                  Toegangscode
-                </button>
+                <button {...sortButton('code')}>Toegangscode</button>
               </ListHeading>
             </div>
             <ul className="admin-overview">

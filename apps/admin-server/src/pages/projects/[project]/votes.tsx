@@ -1,9 +1,15 @@
 import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
 import { Button } from '@/components/ui/button';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import {
+  useClampPage,
+  useFetchReady,
+  useOverviewState,
+} from '@/hooks/use-overview-state';
 import useUsers from '@/hooks/use-users';
 import useVotes from '@/hooks/use-votes';
 import { exportToXLSX } from '@/lib/export-helpers/xlsx-export';
+import { isOneOf, isPageIndex } from '@/lib/overview-state';
 import { Paginator } from '@openstad-headless/ui/src';
 import { useRouter } from 'next/router';
 import React, { useEffect, useState } from 'react';
@@ -19,11 +25,23 @@ export default function ProjectResources() {
   const { project } = router.query;
   const { remove } = useVotes(project as string);
   const [votes, setVotes] = useState<{ createdAt: string; id?: string }[]>([]);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [overview, patchOverview, hydrated] = useOverviewState(
+    {
+      page: 0,
+      filterSearchType: '',
+      searchTerm: '',
+      sortField: 'createdAt',
+      sortDirection: 'desc' as SortDirection,
+    },
+    {
+      page: isPageIndex,
+      sortDirection: (v) => v === 'asc' || v === 'desc',
+    }
+  );
+  const { page, filterSearchType, searchTerm, sortField, sortDirection } =
+    overview;
   const [apiSearchTerm] = useDebouncedValue(searchTerm, 400);
-  const [sortField, setSortField] = useState('createdAt');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const ready = useFetchReady(hydrated, searchTerm, apiSearchTerm, project);
 
   async function transform() {
     const today = new Date();
@@ -66,7 +84,6 @@ export default function ProjectResources() {
 
   const { data: usersData } = useUsers();
 
-  const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const pageLimit = 200;
   const [totalCount, setTotalCount] = useState(0);
@@ -128,6 +145,7 @@ export default function ProjectResources() {
   };
 
   useEffect(() => {
+    if (!ready) return;
     fetchResults(page).then((results) => {
       if (results) {
         const data = results?.records || [];
@@ -144,13 +162,12 @@ export default function ProjectResources() {
     filterSearchType,
     page,
     project,
+    ready,
     sortDirection,
     sortField,
   ]);
 
-  useEffect(() => {
-    setPage(0);
-  }, [apiSearchTerm, filterSearchType, sortDirection, sortField]);
+  useClampPage(page, totalPages, (last) => patchOverview({ page: last }));
 
   const fetchAllResults = async () => {
     let allData: any[] = [];
@@ -172,10 +189,12 @@ export default function ProjectResources() {
 
   const handleSort = (field: string) => {
     if (field === sortField) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      patchOverview({
+        sortDirection: sortDirection === 'asc' ? 'desc' : 'asc',
+        page: 0,
+      });
     } else {
-      setSortField(field);
-      setSortDirection('desc');
+      patchOverview({ sortField: field, sortDirection: 'desc', page: 0 });
     }
   };
 
@@ -220,7 +239,9 @@ export default function ProjectResources() {
             <select
               className="p-2 rounded"
               value={filterSearchType}
-              onChange={(e) => setFilterSearchType(e.target.value)}>
+              onChange={(e) =>
+                patchOverview({ filterSearchType: e.target.value, page: 0 })
+              }>
               <option value="">Alles</option>
               <option value="id">Stem ID</option>
               <option value="createdAt">Stemdatum</option>
@@ -234,7 +255,9 @@ export default function ProjectResources() {
               className="p-2 rounded"
               placeholder="Zoeken..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) =>
+                patchOverview({ searchTerm: e.target.value, page: 0 })
+              }
             />
           </div>
 
@@ -350,7 +373,7 @@ export default function ProjectResources() {
                 <Paginator
                   page={page || 0}
                   totalPages={totalPages || 1}
-                  onPageChange={(newPage) => setPage(newPage)}
+                  onPageChange={(newPage) => patchOverview({ page: newPage })}
                 />
               )}
             </div>

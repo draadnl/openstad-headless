@@ -5,15 +5,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { searchTable, sortTable } from '@/components/ui/sortTable';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
 import useArea from '@/hooks/use-areas';
+import { useClientOverview } from '@/hooks/use-client-overview';
 import useDatalayers from '@/hooks/use-datalayers';
 import useMarkers from '@/hooks/use-markers';
 import { ChevronRight, Copy, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import toast from 'react-hot-toast';
 
 import { Button } from '../../../../components/ui/button';
@@ -40,27 +40,29 @@ export default function ProjectAreas() {
     [key: string]: any;
   };
 
-  const [filterData, setFilterData] = useState<DataItem[]>([]);
-  const [combinedData, setCombinedData] = useState<DataItem[]>([]);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const debouncedSearchTable = searchTable(setFilterData, filterSearchType);
+  const combinedData = useMemo(
+    () =>
+      [
+        ...(areas?.map((area: any) => ({ ...area, type: 'Polygoon' })) || []),
+        ...(datalayers?.map((layer: any) => ({
+          ...layer,
+          type: 'Kaartlaag',
+        })) || []),
+        ...(markersData?.map((set: any) => ({ ...set, type: 'Markers' })) ||
+          []),
+      ].sort(
+        (a: DataItem, b: DataItem) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      ) as DataItem[],
+    [areas, datalayers, markersData]
+  );
 
-  useEffect(() => {
-    const combinedData = [
-      ...(areas?.map((area: any) => ({ ...area, type: 'Polygoon' })) || []),
-      ...(datalayers?.map((layer: any) => ({ ...layer, type: 'Kaartlaag' })) ||
-        []),
-      ...(markersData?.map((set: any) => ({ ...set, type: 'Markers' })) || []),
-    ];
-
-    const sortedData = combinedData.sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-
-    setCombinedData(sortedData);
-    setFilterData(sortedData);
-  }, [areas, datalayers, markersData]);
+  const {
+    rows: filterData,
+    state,
+    patch,
+    sortButton,
+  } = useClientOverview(combinedData);
 
   function getItemHref(item: DataItem) {
     if (item.type === 'Polygoon')
@@ -145,7 +147,8 @@ export default function ProjectAreas() {
             </p>
             <select
               className="p-2 rounded"
-              onChange={(e) => setFilterSearchType(e.target.value)}>
+              value={state.filterSearchType}
+              onChange={(e) => patch({ filterSearchType: e.target.value })}>
               <option value="">Alles</option>
               <option value="id">ID</option>
               <option value="name">Naam</option>
@@ -155,40 +158,21 @@ export default function ProjectAreas() {
               type="text"
               className="p-2 rounded"
               placeholder="Zoeken..."
-              onChange={(e) =>
-                debouncedSearchTable(e.target.value, filterData, combinedData)
-              }
+              value={state.searchTerm}
+              onChange={(e) => patch({ searchTerm: e.target.value })}
             />
           </div>
 
           <div className="p-6 bg-white rounded-md clear-right">
             <div className="grid grid-cols-1 lg:grid-cols-5 items-center py-2 px-2 border-b border-border">
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('id', e, filterData))
-                  }>
-                  ID
-                </button>
+                <button {...sortButton('id')}>ID</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('type', e, filterData))
-                  }>
-                  Type
-                </button>
+                <button {...sortButton('type')}>Type</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('name', e, filterData))
-                  }>
-                  Naam
-                </button>
+                <button {...sortButton('name')}>Naam</button>
               </ListHeading>
             </div>
 

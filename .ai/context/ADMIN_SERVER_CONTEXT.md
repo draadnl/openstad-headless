@@ -43,6 +43,29 @@ iron-session cookie and sent as `Bearer` on API calls. Calls to the api-server g
   package's **prebuilt** `dist/` bundle — if a package was changed without `npm run build`, the
   preview shows stale code. Details and diagrams: [WIDGETS_CONTEXT.md](WIDGETS_CONTEXT.md).
 
+## Overview state (page, page size, search, sort, filters)
+
+- Admin overviews remember page, page size, search, sort and filters in **`sessionStorage`**
+  (not the URL, so shared links and new tabs start clean) via `src/lib/overview-state.ts` and the
+  hooks `use-overview-state.ts`, `use-client-overview.ts` and `use-*-overview-state.ts`. Each
+  overview has its own box, keyed by its own path.
+- Boxes are reset in `pages/_app.tsx` (`useOverviewStateReset`) only when the user lands on a
+  **menu page** of another menu section (`MENU_SECTIONS` in `overview-state.ts`). Detail pages
+  (one resource, one user, a widget form) never reset anything. The project home
+  `/projects/<id>` counts as a menu page (`/projects/create` does not).
+- `useOverviewState` returns `[state, patch, hydrated]`. Server-paged overviews (resources,
+  comments, unique codes, votes, choice guide results, users) fetch only after `useFetchReady`, so
+  the restored page and filters cause one request, not two. `hydrated` is per box key (false again
+  when the path changes to another project), and `useFetchReady` takes the project id as 4th
+  argument (`resetKey`) so the gate closes again on a project switch.
+- `useClientOverview` `options.filter` must be stable (module-level function or `useCallback`),
+  otherwise the rows are filtered again on every render.
+- Validators get `(value, storedBox)`. Page and page size must use `isPageIndex` / `isOneOf` with
+  the page's exported page-size constant, so a broken stored value falls back to the default.
+- A new overview page must use these hooks (enforced by `src/lib/overview-pages.test.ts`, which holds the exact list of overview pages: add
+  a new overview there on purpose). When a
+  menu item moves to another category, update `MENU_SECTIONS`.
+
 ## Conventions
 
 - Data fetching belongs in `src/hooks/`, page logic in `src/pages/`, shared UI in
