@@ -1099,7 +1099,10 @@ async function deleteMultipleResources(req, res, next) {
       where: { id: resources.map((resource) => resource.id) },
     });
 
-    res.json({ message: 'Resources deleted successfully' });
+    res.json({
+      message: 'Resources deleted successfully',
+      deleted: resources.length,
+    });
   } catch (error) {
     next(error);
   }

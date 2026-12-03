@@ -87,6 +87,7 @@ module.exports = function (db, sequelize, DataTypes) {
         },
 
         afterDestroy: async function (vote, options) {
+          if (options && options.skipResourceScore) return;
           await updateResourceScore(vote, options);
         },
 

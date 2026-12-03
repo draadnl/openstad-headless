@@ -409,27 +409,39 @@ router
   .route('/delete')
   .delete(auth.can('Comment', 'delete'))
   .delete(async function (req, res, next) {
-    const ids = req.body.ids;
-    if (!Array.isArray(ids) || ids.length === 0) {
+    const rawIds = req.body.ids;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
       return next(createError(400, 'No ids provided'));
     }
+    const ids = [...new Set(rawIds)];
     try {
       const comments = await db.Comment.scope('defaultScope', {
         method: ['forProjectId', req.params.projectId],
       }).findAll({ where: { id: ids } });
 
+      const requestedIds = new Set(comments.map((c) => c.id));
+      const destroyedIds = new Set();
+      let deletedReplies = 0;
+
       for (const comment of comments) {
+        if (destroyedIds.has(comment.id)) continue;
         await comment.destroy();
+        destroyedIds.add(comment.id);
         const childComments = await db.Comment.findAll({
           where: { parentId: comment.id },
         });
         for (const childComment of childComments) {
+          if (destroyedIds.has(childComment.id)) continue;
           await childComment.destroy();
+          destroyedIds.add(childComment.id);
+          if (!requestedIds.has(childComment.id)) deletedReplies++;
         }
       }
 
       res.json({
         message: `${comments.length} comment(s) deleted successfully.`,
+        deleted: comments.length,
+        deletedReplies,
       });
     } catch (err) {
       next(err);

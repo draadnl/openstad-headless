@@ -1,5 +1,7 @@
 import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
+import { SelectAllMatching } from '@/components/select-all-matching';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
 import {
   useClampPage,
@@ -8,8 +10,16 @@ import {
 } from '@/hooks/use-overview-state';
 import useUsers from '@/hooks/use-users';
 import useVotes from '@/hooks/use-votes';
+import {
+  bulkDeleteMessage,
+  bulkDeleteQuestion,
+  isPageFullySelected,
+  removeFromSelection,
+  togglePageSelection,
+} from '@/lib/bulk-selection';
 import { exportToXLSX } from '@/lib/export-helpers/xlsx-export';
 import { isOneOf, isPageIndex } from '@/lib/overview-state';
+import { buildVoteListParams } from '@/lib/vote-list-params';
 import { Paginator } from '@openstad-headless/ui/src';
 import { useRouter } from 'next/router';
 import React, { useEffect, useState } from 'react';
@@ -23,8 +33,8 @@ type SortDirection = 'asc' | 'desc';
 export default function ProjectResources() {
   const router = useRouter();
   const { project } = router.query;
-  const { remove } = useVotes(project as string);
-  const [votes, setVotes] = useState<{ createdAt: string; id?: string }[]>([]);
+  const { remove, removeMany, fetchAllIds } = useVotes(project as string);
+  const [votes, setVotes] = useState<{ createdAt: string; id?: number }[]>([]);
   const [overview, patchOverview, hydrated] = useOverviewState(
     {
       page: 0,
@@ -84,6 +94,8 @@ export default function ProjectResources() {
 
   const { data: usersData } = useUsers();
 
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+
   const [totalPages, setTotalPages] = useState(0);
   const pageLimit = 200;
   const [totalCount, setTotalCount] = useState(0);
@@ -101,41 +113,16 @@ export default function ProjectResources() {
 
       const includeFilters = options?.includeFilters ?? true;
       const includeSorting = options?.includeSorting ?? true;
-      const params = new URLSearchParams({
-        page: page.toString(),
-        limit: pageLimit.toString(),
-        pageSize: pageLimit.toString(),
-        includeResource: '1',
+      const params = buildVoteListParams({
+        page,
+        pageLimit,
+        sortField,
+        sortDirection,
+        filterSearchType,
+        searchTerm: apiSearchTerm,
+        includeFilters,
+        includeSorting,
       });
-
-      if (includeSorting) {
-        params.set('sortBy', sortField);
-        params.set('orderBy', sortDirection.toUpperCase());
-      }
-
-      if (includeFilters && filterSearchType && apiSearchTerm) {
-        if (filterSearchType === 'id' && Number(apiSearchTerm) > 0) {
-          params.set('id', apiSearchTerm);
-        }
-        if (filterSearchType === 'createdAt') {
-          params.set('createdAt', apiSearchTerm);
-        }
-        if (filterSearchType === 'resourceId' && Number(apiSearchTerm) > 0) {
-          params.set('resourceId', apiSearchTerm);
-        }
-        if (filterSearchType === 'userId' && Number(apiSearchTerm) > 0) {
-          params.set('userId', apiSearchTerm);
-        }
-        if (filterSearchType === 'ip') {
-          params.set('ip', apiSearchTerm);
-        }
-        if (
-          filterSearchType === 'opinion' &&
-          (apiSearchTerm === 'yes' || apiSearchTerm === 'no')
-        ) {
-          params.set('opinion', apiSearchTerm);
-        }
-      }
 
       const url = `/api/openstad/api/project/${projectNumber}/vote?${params.toString()}`;
 
@@ -144,8 +131,7 @@ export default function ProjectResources() {
     } catch (error) {}
   };
 
-  useEffect(() => {
-    if (!ready) return;
+  const reloadPage = () =>
     fetchResults(page).then((results) => {
       if (results) {
         const data = results?.records || [];
@@ -157,6 +143,10 @@ export default function ProjectResources() {
         setVotes(data);
       }
     });
+
+  useEffect(() => {
+    if (!ready) return;
+    reloadPage();
   }, [
     apiSearchTerm,
     filterSearchType,
@@ -166,6 +156,34 @@ export default function ProjectResources() {
     sortDirection,
     sortField,
   ]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [apiSearchTerm, filterSearchType, sortField, sortDirection]);
+
+  const pageIds = (votes || [])
+    .map((v) => v.id)
+    .filter((id): id is number => id !== undefined);
+
+  const handleBulkDelete = async () => {
+    const ids = [...selectedIds];
+    const { deleted, processed, remaining, error } = await removeMany(ids);
+    const message = bulkDeleteMessage({
+      deleted,
+      processed,
+      total: ids.length,
+      error,
+      singular: 'stem',
+      plural: 'stemmen',
+    });
+    if (error) {
+      toast.error(message);
+    } else {
+      toast.success(message);
+    }
+    setSelectedIds(remaining);
+    await reloadPage();
+  };
 
   useClampPage(page, totalPages, (last) => patchOverview({ page: last }));
 
@@ -227,10 +245,48 @@ export default function ProjectResources() {
           </div>
         }>
         <div className="container py-6">
-          <div className="mb-2">
+          <div className="mb-4 flex items-center gap-4">
             <span className="text-sm text-muted-foreground">
-              {`${totalCount} ${totalCount === 1 ? 'stem' : 'stemmen'}`}
+              {selectedIds.length > 0
+                ? `${selectedIds.length} van ${totalCount} ${totalCount === 1 ? 'stem' : 'stemmen'} geselecteerd`
+                : `${totalCount} ${totalCount === 1 ? 'stem' : 'stemmen'}`}
             </span>
+            <SelectAllMatching
+              selectedIds={selectedIds}
+              pageIds={pageIds}
+              totalCount={totalCount}
+              fetchAllIds={() =>
+                fetchAllIds({
+                  sortField,
+                  sortDirection,
+                  filterSearchType,
+                  searchTerm: apiSearchTerm,
+                })
+              }
+              queryKey={[
+                apiSearchTerm,
+                filterSearchType,
+                sortField,
+                sortDirection,
+              ].join('|')}
+              onSelectAll={setSelectedIds}
+              onClear={() => setSelectedIds([])}
+            />
+            <Button
+              variant={'destructive'}
+              className="flex items-center gap-2"
+              onClick={(e) => e.preventDefault()}
+              disabled={selectedIds.length === 0}>
+              <RemoveResourceDialog
+                header="Stemmen verwijderen"
+                message={bulkDeleteQuestion(
+                  selectedIds.length,
+                  'stem',
+                  'stemmen'
+                )}
+                onDeleteAccepted={handleBulkDelete}
+              />
+            </Button>
           </div>
           <div className="float-right mb-4 flex gap-4">
             <p className="text-xs font-medium text-muted-foreground self-center">
@@ -262,7 +318,18 @@ export default function ProjectResources() {
           </div>
 
           <div className="p-6 bg-white rounded-md clear-right">
-            <div className="grid grid-cols-1 lg:grid-cols-8 items-center py-2 px-2 border-b border-border">
+            <div className="grid grid-cols-1 lg:grid-cols-9 items-center py-2 px-2 border-b border-border">
+              <div className="hidden lg:flex lg:col-span-1">
+                <Checkbox
+                  aria-label="Selecteer alle stemmen op deze pagina"
+                  checked={isPageFullySelected(selectedIds, pageIds)}
+                  onCheckedChange={(checked) =>
+                    setSelectedIds((prev) =>
+                      togglePageSelection(prev, pageIds, checked === true)
+                    )
+                  }
+                />
+              </div>
               <ListHeading className="hidden lg:flex lg:col-span-1">
                 <button
                   className={getSortButtonClass('id')}
@@ -319,7 +386,22 @@ export default function ProjectResources() {
                 return (
                   <li
                     key={vote.id}
-                    className="grid grid-cols-3 lg:grid-cols-8 items-center py-3 px-2 hover:bg-muted hover:cursor-pointer transition-all duration-200 border-b">
+                    className="grid grid-cols-[auto_1fr] lg:grid-cols-9 items-center py-3 px-2 hover:bg-muted hover:cursor-pointer transition-all duration-200 border-b">
+                    <div className="col-span-1 flex items-center pr-2 lg:pr-0">
+                      <Checkbox
+                        aria-label={`Selecteer stem ${vote.id}`}
+                        checked={selectedIds.includes(vote.id)}
+                        onCheckedChange={(checked) =>
+                          setSelectedIds((prev) =>
+                            togglePageSelection(
+                              prev,
+                              [vote.id],
+                              checked === true
+                            )
+                          )
+                        }
+                      />
+                    </div>
                     <div className="col-span-1 truncate">
                       <Paragraph>{vote.id}</Paragraph>
                     </div>
@@ -354,9 +436,16 @@ export default function ProjectResources() {
                         message="Weet je zeker dat je deze stem wilt verwijderen?"
                         onDeleteAccepted={() =>
                           remove(vote.id)
-                            .then(() =>
-                              toast.success('Stem successvol verwijderd')
-                            )
+                            .then(() => {
+                              setVotes((prev) =>
+                                prev.filter((v) => v.id !== vote.id)
+                              );
+                              setTotalCount((n) => Math.max(0, n - 1));
+                              setSelectedIds((prev) =>
+                                removeFromSelection(prev, vote.id as number)
+                              );
+                              toast.success('Stem successvol verwijderd');
+                            })
                             .catch((e) =>
                               toast.error('Stem kon niet worden verwijderd')
                             )

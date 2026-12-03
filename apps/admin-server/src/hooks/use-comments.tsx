@@ -1,5 +1,10 @@
+import {
+  buildCommentListParams,
+  collectParentMap,
+  getAllCommentIds,
+} from '@/lib/comment-list-params';
 import { validateProjectNumber } from '@/lib/validateProjectNumber';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import useSWR from 'swr';
 
 export type CommentListOptions = {
@@ -33,24 +38,7 @@ export default function useComments(
     ? `/api/openstad/api/project/${projectNumber}${resourcePath}/comment${includeString}`
     : `/api/openstad/api/project/${projectNumber}/resource${includeString}`;
 
-  const params = new URLSearchParams();
-  if (page !== undefined && pageSize !== undefined) {
-    params.set('page', page.toString());
-    params.set('pageSize', pageSize.toString());
-  }
-  if (options?.sort?.trim()) {
-    params.set('sort', options.sort.trim());
-  }
-  if (options?.searchTerm?.trim()) {
-    const searchField =
-      options.searchField && options.searchField !== ''
-        ? options.searchField
-        : 'text';
-    params.set(`search[${searchField}]`, options.searchTerm.trim());
-  }
-  if (options?.sentiment?.trim()) {
-    params.set('sentiment', options.sentiment.trim());
-  }
+  const params = buildCommentListParams({ page, pageSize, options });
   const url = `${baseUrl}${params.toString() ? `&${params.toString()}` : ''}`;
 
   const commentListSwr = useSWR(projectNumber ? url : null);
@@ -60,6 +48,12 @@ export default function useComments(
     [commentListSwr.data]
   );
   const pagination = commentListSwr.data?.metadata || null;
+
+  const parentMapRef = useRef<Map<number, number | null>>(new Map());
+  useMemo(() => {
+    if (Array.isArray(records)) collectParentMap(records, parentMapRef.current);
+  }, [records]);
+  const getParentMap = () => parentMapRef.current;
 
   async function removeComment(id: number, multiple?: boolean, ids?: number[]) {
     const deleteUrl = multiple
@@ -76,6 +70,17 @@ export default function useComments(
 
     if (res.ok) {
       await commentListSwr.mutate();
+      if (multiple) {
+        const json = await res.json().catch(() => ({}));
+        return {
+          deleted:
+            typeof json?.deleted === 'number'
+              ? json.deleted
+              : (ids?.length ?? 0),
+          deletedReplies:
+            typeof json?.deletedReplies === 'number' ? json.deletedReplies : 0,
+        };
+      }
       return true;
     } else {
       throw new Error('Could not remove this comment');
@@ -148,6 +153,18 @@ export default function useComments(
     return results?.records || [];
   }
 
+  async function fetchAllIds(): Promise<number[]> {
+    const allParams = buildCommentListParams({ options, noPagination: true });
+    const response = await fetch(`${baseUrl}&${allParams.toString()}`);
+    if (!response.ok) {
+      throw new Error('Could not fetch the comment ids');
+    }
+    const results = await response.json();
+    const records: any[] = results?.records || [];
+    collectParentMap(records, parentMapRef.current);
+    return Array.from(new Set(getAllCommentIds(records)));
+  }
+
   return {
     ...commentListSwr,
     data: records,
@@ -155,5 +172,7 @@ export default function useComments(
     removeComment,
     createComment,
     fetchAll,
+    fetchAllIds,
+    getParentMap,
   };
 }
