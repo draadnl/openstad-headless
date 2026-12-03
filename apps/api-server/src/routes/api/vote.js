@@ -525,6 +525,70 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
   }
 });
 
+// bulk delete
+// -----------
+router
+  .route('/delete')
+  .delete(auth.useReqUser)
+  .delete(async function (req, res, next) {
+    try {
+      const rawIds = req.body && req.body.ids;
+      if (
+        !Array.isArray(rawIds) ||
+        rawIds.length === 0 ||
+        !rawIds.every((id) => Number.isInteger(id) && id > 0)
+      ) {
+        return next(createError(400, 'No ids provided'));
+      }
+
+      const ids = Array.from(new Set(rawIds));
+      if (ids.length > 500) {
+        return next(createError(400, 'Too many ids'));
+      }
+
+      const votes = await db.Vote.scope(...req.scope).findAll({
+        where: { id: ids },
+      });
+
+      if (!votes.every((vote) => vote.can && vote.can('delete', req.user))) {
+        return next(createError(403, 'You cannot delete these votes'));
+      }
+
+      await db.sequelize.transaction(async (t) => {
+        for (const vote of votes) {
+          await vote.destroy({ transaction: t, skipResourceScore: true });
+        }
+      });
+
+      const resourceIds = Array.from(
+        new Set(votes.map((vote) => vote.resourceId))
+      );
+      if (resourceIds.length > 0) {
+        try {
+          const resources = await db.Resource.unscoped().findAll({
+            where: { id: resourceIds },
+          });
+          for (const resource of resources) {
+            try {
+              await resource.calculateAndSaveScore();
+            } catch (err) {
+              console.error(
+                'Bulk vote delete: score recalculation failed',
+                err
+              );
+            }
+          }
+        } catch (err) {
+          console.error('Bulk vote delete: loading resources failed', err);
+        }
+      }
+
+      res.json({ deleted: votes.length });
+    } catch (err) {
+      next(err);
+    }
+  });
+
 router
   .route('/:voteId(\\d+)')
   .all((req, res, next) => {

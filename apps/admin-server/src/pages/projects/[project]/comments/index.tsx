@@ -1,5 +1,6 @@
 import { ConfirmActionDialog } from '@/components/dialog-confirm-action';
 import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
+import { SelectAllMatching } from '@/components/select-all-matching';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
 import useComments from '@/hooks/use-comments';
@@ -10,6 +11,13 @@ import {
 } from '@/hooks/use-comments-overview-state';
 import { useClampPage, useFetchReady } from '@/hooks/use-overview-state';
 import useResources from '@/hooks/use-resources';
+import {
+  bulkDeleteMessage,
+  bulkDeleteQuestion,
+  deleteInChunks,
+  removeFromSelection,
+} from '@/lib/bulk-selection';
+import { excludeRepliesOfSelectedParents } from '@/lib/comment-list-params';
 import { exportComments } from '@/lib/export-helpers/comments-export';
 import { getSentimentLabel } from '@/lib/sentiment-labels';
 import { Paginator } from '@openstad-headless/ui/src';
@@ -74,7 +82,14 @@ export default function ProjectComments() {
   const ready = useFetchReady(hydrated, searchTerm, apiSearchTerm, project);
   const activeResourceId = activeResource;
 
-  const { data, pagination, removeComment, fetchAll } = useComments(
+  const {
+    data,
+    pagination,
+    removeComment,
+    fetchAll,
+    fetchAllIds,
+    getParentMap,
+  } = useComments(
     ready ? (project as string) : undefined,
     '?includeAllComments=1&includeVoteCount=1&includeTags',
     true,
@@ -91,6 +106,17 @@ export default function ProjectComments() {
       resourceId: activeResourceId,
     }
   );
+  useEffect(() => {
+    setSelectedItems([]);
+  }, [
+    apiSearchTerm,
+    filterSearchType,
+    sortField,
+    sortDirection,
+    pageLimit,
+    activeResourceId,
+  ]);
+
   const [comments, setComments] = useState<any[]>([]);
   const [nestedComments, setNestedComments] = useState<any[]>([]);
 
@@ -185,17 +211,7 @@ export default function ProjectComments() {
   // For field sorting (id/score/yes/no/etc.) render the flat server-sorted list.
   const displayedComments =
     sortField === 'createdAt' ? nestedComments : comments;
-
-  function getAllCommentIds(comments: any[]): number[] {
-    let ids: number[] = [];
-    comments.forEach((comment: any) => {
-      ids.push(comment.id);
-      if (comment.replies && comment.replies.length > 0) {
-        ids = ids.concat(getAllCommentIds(comment.replies));
-      }
-    });
-    return ids;
-  }
+  const currentPageIds: number[] = comments.map((c: any) => c.id);
 
   function renderComments(comments: any, pre = '') {
     return (
@@ -262,6 +278,9 @@ export default function ProjectComments() {
                     removeComment(comment.id)
                       .then(() => {
                         setTotalCount((prev) => prev - 1);
+                        setSelectedItems((prev) =>
+                          removeFromSelection(prev, comment.id)
+                        );
                         toast.success('Reactie succesvol verwijderd');
                       })
                       .catch(() =>
@@ -330,7 +349,7 @@ export default function ProjectComments() {
             </div>
           }>
           <div className="container py-6">
-            <div className="mb-2">
+            <div className="mb-2 flex items-center gap-4">
               <span className="text-sm text-gray-500">
                 {selectedItems.length > 0
                   ? `${selectedItems.length} van ${totalCount} ${
@@ -340,6 +359,23 @@ export default function ProjectComments() {
                       totalCount === 1 ? 'reactie' : 'reacties'
                     }`}
               </span>
+              <SelectAllMatching
+                selectedIds={selectedItems}
+                pageIds={currentPageIds}
+                totalCount={totalCount}
+                fetchAllIds={fetchAllIds}
+                queryKey={[
+                  apiSearchTerm,
+                  filterSearchType,
+                  sortField,
+                  sortDirection,
+                  activeResourceId,
+                  pageLimit,
+                ].join('|')}
+                onSelectAll={(ids) => setSelectedItems(ids as number[])}
+                onClear={() => setSelectedItems([])}
+                errorMessage="De reacties konden niet worden geselecteerd"
+              />
             </div>
             <div className="flex justify-between mb-4 gap-4">
               <div className="flex gap-4">
@@ -351,19 +387,47 @@ export default function ProjectComments() {
                   <ConfirmActionDialog
                     buttonText="Verwijderen"
                     header="Reacties verwijderen"
-                    message="Weet je zeker dat je de geselecteerde reacties wilt verwijderen?"
+                    message={bulkDeleteQuestion(
+                      selectedItems.length,
+                      'reactie',
+                      'reacties'
+                    )}
                     confirmButtonText="Verwijderen"
                     cancelButtonText="Annuleren"
-                    onConfirmAccepted={() => {
-                      removeComment(0, true, selectedItems)
-                        .then(() => {
-                          setTotalCount((prev) => prev - selectedItems.length);
-                          toast.success('Reacties succesvol verwijderd');
-                          setSelectedItems([]);
-                        })
-                        .catch(() =>
-                          toast.error('Reacties konden niet worden verwijderd')
-                        );
+                    onConfirmAccepted={async () => {
+                      const ids = excludeRepliesOfSelectedParents(
+                        [...selectedItems],
+                        getParentMap()
+                      );
+                      let cascaded = 0;
+                      const { deleted, processed, remaining, error } =
+                        await deleteInChunks(ids, async (chunk) => {
+                          const result: any = await removeComment(
+                            0,
+                            true,
+                            chunk
+                          );
+                          cascaded += result?.deletedReplies ?? 0;
+                          return result?.deleted;
+                        });
+                      setTotalCount((prev) =>
+                        Math.max(0, prev - deleted - cascaded)
+                      );
+                      const message = bulkDeleteMessage({
+                        deleted,
+                        processed,
+                        total: ids.length,
+                        error,
+                        cascaded,
+                        singular: 'reactie',
+                        plural: 'reacties',
+                      });
+                      if (error) {
+                        toast.error(message);
+                      } else {
+                        toast.success(message);
+                      }
+                      setSelectedItems(remaining);
                     }}
                     confirmButtonVariant="destructive"
                   />
@@ -406,13 +470,12 @@ export default function ProjectComments() {
                 <Checkbox
                   className="col-span-1"
                   checked={
-                    displayedComments?.length > 0 &&
-                    getAllCommentIds(displayedComments).every((id: number) =>
+                    currentPageIds.length > 0 &&
+                    currentPageIds.every((id: number) =>
                       selectedItems.includes(id)
                     )
                   }
                   onCheckedChange={(checked) => {
-                    const currentPageIds = getAllCommentIds(displayedComments);
                     if (checked) {
                       setSelectedItems((prev) =>
                         Array.from(new Set([...prev, ...currentPageIds]))

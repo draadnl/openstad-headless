@@ -2,6 +2,7 @@ import { ConfirmActionDialog } from '@/components/dialog-confirm-action';
 import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
 import { ImportButton } from '@/components/importButton';
 import ResourcesMap from '@/components/maps/resources-map';
+import { SelectAllMatching } from '@/components/select-all-matching';
 import { TagFilter } from '@/components/tag-filter';
 import { Checkbox } from '@/components/ui/checkbox';
 import InfoDialog from '@/components/ui/info-hover';
@@ -14,6 +15,12 @@ import {
   useResourcesOverviewState,
 } from '@/hooks/use-resources-overview-state';
 import useTags from '@/hooks/use-tags';
+import {
+  bulkDeleteMessage,
+  bulkDeleteQuestion,
+  deleteInChunks,
+  removeFromSelection,
+} from '@/lib/bulk-selection';
 import { getRuntimeSpamFilterEnabled } from '@/lib/export-helpers/get-runtime-spam-flag';
 import { exportToXLSX } from '@/lib/export-helpers/xlsx-export';
 import { keyMap } from '@/lib/keyMap';
@@ -136,18 +143,30 @@ export default function ProjectResources() {
   });
   const mapPoints = useMemo(() => toMapPoints(markers), [markers]);
 
-  const { data, pagination, remove, duplicate, fetchAll } = useResources(
-    ready ? (project as string) : undefined,
-    false,
-    page,
+  const { data, pagination, remove, duplicate, fetchAll, fetchAllIds, mutate } =
+    useResources(
+      ready ? (project as string) : undefined,
+      false,
+      page,
+      pageLimit,
+      {
+        sort: `${RESOURCE_SORT_MAP[sortField] || 'createdAt'}_${sortDirection}`,
+        searchField: RESOURCE_SEARCH_FIELD_MAP[filterSearchType] || 'text',
+        searchTerm: apiSearchTerm || undefined,
+        tags: filterTagId ? [filterTagId] : undefined,
+      }
+    );
+
+  useEffect(() => {
+    setSelectedWidgets([]);
+  }, [
+    apiSearchTerm,
+    filterSearchType,
+    filterTagId,
+    sortField,
+    sortDirection,
     pageLimit,
-    {
-      sort: `${RESOURCE_SORT_MAP[sortField] || 'createdAt'}_${sortDirection}`,
-      searchField: RESOURCE_SEARCH_FIELD_MAP[filterSearchType] || 'text',
-      searchTerm: apiSearchTerm || undefined,
-      tags: filterTagId ? [filterTagId] : undefined,
-    }
-  );
+  ]);
 
   async function transform() {
     const today = new Date();
@@ -241,15 +260,34 @@ export default function ProjectResources() {
           }>
           <div className="container py-6">
             <div className="mb-2 flex justify-between items-center">
-              <span className="text-sm text-gray-500">
-                {selectedWidgets.length > 0
-                  ? `${selectedWidgets.length} van ${totalCount} ${
-                      totalCount === 1 ? 'inzending' : 'inzendingen'
-                    } geselecteerd`
-                  : `${totalCount} ${
-                      totalCount === 1 ? 'inzending' : 'inzendingen'
-                    }`}
-              </span>
+              <div className="flex items-center gap-4">
+                <span className="text-sm text-gray-500">
+                  {selectedWidgets.length > 0
+                    ? `${selectedWidgets.length} van ${totalCount} ${
+                        totalCount === 1 ? 'inzending' : 'inzendingen'
+                      } geselecteerd`
+                    : `${totalCount} ${
+                        totalCount === 1 ? 'inzending' : 'inzendingen'
+                      }`}
+                </span>
+                <SelectAllMatching
+                  selectedIds={selectedWidgets}
+                  pageIds={data?.map((r: any) => r.id) || []}
+                  totalCount={totalCount}
+                  fetchAllIds={fetchAllIds}
+                  queryKey={[
+                    apiSearchTerm,
+                    filterSearchType,
+                    filterTagId,
+                    sortField,
+                    sortDirection,
+                    pageLimit,
+                  ].join('|')}
+                  onSelectAll={(ids) => setSelectedWidgets(ids as number[])}
+                  onClear={() => setSelectedWidgets([])}
+                  errorMessage="De inzendingen konden niet worden geselecteerd"
+                />
+              </div>
               <div className="flex gap-1">
                 <button
                   type="button"
@@ -307,20 +345,35 @@ export default function ProjectResources() {
                   <ConfirmActionDialog
                     buttonText="Verwijderen"
                     header="Inzendingen verwijderen"
-                    message="Weet je zeker dat je de geselecteerde inzendingen wilt verwijderen?"
+                    message={bulkDeleteQuestion(
+                      selectedWidgets.length,
+                      'inzending',
+                      'inzendingen'
+                    )}
                     confirmButtonText="Verwijderen"
                     cancelButtonText="Annuleren"
-                    onConfirmAccepted={() => {
-                      remove(0, true, selectedWidgets)
-                        .then(() => {
-                          toast.success('Inzendingen succesvol verwijderd');
-                          setSelectedWidgets([]);
-                        })
-                        .catch(() =>
-                          toast.error(
-                            'Inzendingen konden (gedeeltelijk) niet worden verwijderd'
-                          )
+                    onConfirmAccepted={async () => {
+                      const ids = [...selectedWidgets];
+                      const { deleted, processed, remaining, error } =
+                        await deleteInChunks(ids, (chunk) =>
+                          remove(0, true, chunk)
                         );
+                      await mutate();
+                      setTotalCount((prev) => Math.max(0, prev - deleted));
+                      const message = bulkDeleteMessage({
+                        deleted,
+                        processed,
+                        total: ids.length,
+                        error,
+                        singular: 'inzending',
+                        plural: 'inzendingen',
+                      });
+                      if (error) {
+                        toast.error(message);
+                      } else {
+                        toast.success(message);
+                      }
+                      setSelectedWidgets(remaining);
                     }}
                     confirmButtonVariant="destructive"
                   />
@@ -516,9 +569,13 @@ export default function ProjectResources() {
                         labelClassName="hidden xl:inline"
                         onDeleteAccepted={() =>
                           remove(resource.id)
-                            .then(() =>
-                              toast.success('Inzending successvol verwijderd')
-                            )
+                            .then(() => {
+                              setSelectedWidgets((prev) =>
+                                removeFromSelection(prev, resource.id)
+                              );
+                              setTotalCount((n) => Math.max(0, n - 1));
+                              toast.success('Inzending successvol verwijderd');
+                            })
                             .catch((e) =>
                               toast.error(
                                 'Inzending kon niet worden verwijderd'

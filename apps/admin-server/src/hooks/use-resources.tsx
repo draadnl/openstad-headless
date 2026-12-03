@@ -1,3 +1,4 @@
+import { buildResourceListParams } from '@/lib/resource-list-params';
 import { validateProjectNumber } from '@/lib/validateProjectNumber';
 import { useMemo } from 'react';
 import useSWR from 'swr';
@@ -32,27 +33,7 @@ export default function useResources(
 
   const projectNumber: number | undefined = validateProjectNumber(projectId);
   const baseUrl = `/api/openstad/api/project/${projectNumber}/resource`;
-  const params = new URLSearchParams({
-    includeUser: '1',
-    includeVoteCount: '1',
-    includeTags: '1',
-  });
-
-  if (page !== undefined && pageSize !== undefined) {
-    params.set('page', page.toString());
-    params.set('pageSize', pageSize.toString());
-  }
-  if (options?.sort?.trim()) {
-    params.set('sort', options.sort.trim());
-  }
-  if (options?.searchTerm?.trim()) {
-    const searchField =
-      options.searchField && options.searchField !== ''
-        ? options.searchField
-        : 'text';
-    params.set(`search[${searchField}]`, options.searchTerm.trim());
-  }
-  options?.tags?.forEach((tagId) => params.append('tags', String(tagId)));
+  const params = buildResourceListParams({ page, pageSize, options });
 
   const url = `${baseUrl}?${params.toString()}`;
 
@@ -133,6 +114,12 @@ export default function useResources(
     });
 
     if (res.ok) {
+      if (multiple) {
+        const json = await res.json().catch(() => ({}));
+        return typeof json?.deleted === 'number'
+          ? json.deleted
+          : (ids?.length ?? 0);
+      }
       const updatedList = getExistingRecords().filter(
         (ed: any) => ed.id !== id
       );
@@ -176,6 +163,19 @@ export default function useResources(
     return results?.records || [];
   }
 
+  async function fetchAllIds(): Promise<number[]> {
+    const allParams = buildResourceListParams({
+      options,
+      noPagination: true,
+    });
+    const response = await fetch(`${baseUrl}?${allParams.toString()}`);
+    if (!response.ok) {
+      throw new Error('Could not fetch the resource ids');
+    }
+    const results = await response.json();
+    return (results?.records || []).map((r: { id: number }) => r.id);
+  }
+
   return {
     ...resourcesListSwr,
     data: records,
@@ -185,5 +185,6 @@ export default function useResources(
     remove,
     duplicate,
     fetchAll,
+    fetchAllIds,
   };
 }
