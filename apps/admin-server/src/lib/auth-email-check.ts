@@ -2,7 +2,6 @@ type EmailField = [key: string, label: string];
 
 const AUTH_EMAILS: EmailField[] = [
   ['contactEmail', 'E-mailadres voor contact en hulpvragen'],
-  ['fromEmail', 'Afzender adres van login e-mails'],
 ];
 
 const USER_EMAILS: EmailField[] = [['email', 'E-mailadres']];

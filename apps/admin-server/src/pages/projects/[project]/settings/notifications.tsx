@@ -32,6 +32,12 @@ import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
 import { isEmailNotificationConsentRequired } from '@/lib/email-consent';
 import { isEmailList } from '@/lib/email-list';
 import {
+  formatSender,
+  isNotificationSenderUnset,
+  loginSenderOf,
+  sendersDiffer,
+} from '@/lib/login-sender';
+import {
   WithWhitelistedEmailsProps,
   withWhitelistedEmails,
 } from '@/lib/server-side-props-definition';
@@ -39,8 +45,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import * as React from 'react';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
+import useSWR from 'swr';
 import * as z from 'zod';
 
 import { useProject } from '../../../../hooks/use-project';
@@ -80,10 +87,35 @@ export default function ProjectSettingsNotifications({
     React.useState(false);
   const showConsentWarning =
     !!data && !isEmailNotificationConsentRequired(data.config);
+  const projectId = Array.isArray(project) ? project[0] : project;
+  const {
+    data: senderData,
+    error: senderError,
+    mutate: mutateSender,
+  } = useSWR(
+    projectId
+      ? `/api/openstad/api/project/${projectId}?includeConfig=1&includeEmailConfig=1&includeAuthConfig=1`
+      : null
+  );
+  const senderSettled = !!senderData || !!senderError;
+  const [senderSaved, setSenderSaved] = React.useState(false);
+  const [senderSaveError, setSenderSaveError] = React.useState<string | null>(
+    null
+  );
+  const loginSender = senderError ? null : loginSenderOf(senderData);
+  const notificationSenderUnset =
+    !senderError && !!senderData && isNotificationSenderUnset(senderData);
+  const prefillSender =
+    !!loginSender && notificationSenderUnset && !senderSaved;
+
   const defaults = useCallback(
     () => ({
-      fromAddress: data?.emailConfig?.[category]?.fromAddress || '',
-      fromName: data?.emailConfig?.[category]?.fromName || '',
+      fromAddress: prefillSender
+        ? loginSender!.fromEmail
+        : data?.emailConfig?.[category]?.fromAddress || '',
+      fromName: prefillSender
+        ? loginSender!.fromName || ''
+        : data?.emailConfig?.[category]?.fromName || '',
       replyTo: data?.emailConfig?.[category]?.replyTo || '',
       projectmanagerAddress:
         data?.emailConfig?.[category]?.projectmanagerAddress || null,
@@ -107,7 +139,13 @@ export default function ProjectSettingsNotifications({
       pdfTitle: data?.emailConfig?.[category]?.pdfTitle ?? '',
       pdfDescription: data?.emailConfig?.[category]?.pdfDescription ?? '',
     }),
-    [data?.emailConfig]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      data?.emailConfig,
+      prefillSender,
+      loginSender?.fromEmail,
+      loginSender?.fromName,
+    ]
   );
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -115,7 +153,12 @@ export default function ProjectSettingsNotifications({
     defaultValues: defaults(),
   });
 
-  useSyncFormDefaults(form, defaults, data);
+  const syncData = useMemo(
+    () => (data && senderSettled ? { data, senderData } : undefined),
+    [data, senderSettled, senderData]
+  );
+
+  useSyncFormDefaults(form, defaults, syncData);
 
   const save = useCallback(async () => {
     const valid = await validateForSave(form);
@@ -148,9 +191,32 @@ export default function ProjectSettingsNotifications({
     if (!result) {
       throw new Error('Er is helaas iets mis gegaan.');
     }
-  }, [form, updateProjectEmails, category]);
+    mutateSender();
+  }, [form, updateProjectEmails, category, mutateSender]);
 
   useRegisterFormSave(form, save);
+
+  const confirmPrefilledSender = useCallback(async () => {
+    setSenderSaveError(null);
+    try {
+      await save();
+      setSenderSaved(true);
+    } catch (error) {
+      setSenderSaveError(
+        error instanceof Error ? error.message : 'Er is helaas iets mis gegaan.'
+      );
+    }
+  }, [save]);
+
+  const storedNotificationSender = {
+    fromEmail: data?.emailConfig?.[category]?.fromAddress,
+    fromName: data?.emailConfig?.[category]?.fromName,
+  };
+  const showSenderWarning =
+    !!loginSender &&
+    !notificationSenderUnset &&
+    !!senderData &&
+    sendersDiffer(storedNotificationSender, loginSender);
 
   return (
     <div>
@@ -174,6 +240,52 @@ export default function ProjectSettingsNotifications({
             <Heading size="xl">E-mail instellingen</Heading>
             <Separator className="my-4" />
             <div className="lg:w-fit grid grid-cols-1 gap-6">
+              {prefillSender && (
+                <Alert variant="info">
+                  <div role="status">
+                    <AlertTitle>Afzender overgenomen</AlertTitle>
+                    <AlertDescription>
+                      <p>
+                        Dit adres is overgenomen van de inlogmails en nog niet
+                        opgeslagen.
+                      </p>
+                      <button
+                        type="button"
+                        className="mt-2 underline"
+                        onClick={confirmPrefilledSender}>
+                        Afzender opslaan
+                      </button>
+                      {senderSaveError && (
+                        <p className="mt-2 text-red-800">{senderSaveError}</p>
+                      )}
+                    </AlertDescription>
+                  </div>
+                </Alert>
+              )}
+              {showSenderWarning && (
+                <Alert variant="warning">
+                  <div role="status">
+                    <AlertTitle>Let op!</AlertTitle>
+                    <AlertDescription>
+                      <p>
+                        Inlogmails worden nu verstuurd vanaf{' '}
+                        {formatSender(loginSender!)}. Na opslaan worden ze
+                        verstuurd vanaf {formatSender(storedNotificationSender)}
+                        .
+                      </p>
+                      <button
+                        type="button"
+                        className="mt-2 underline"
+                        onClick={confirmPrefilledSender}>
+                        Inlogmails ook vanaf dit adres versturen
+                      </button>
+                      {senderSaveError && (
+                        <p className="mt-2 text-red-800">{senderSaveError}</p>
+                      )}
+                    </AlertDescription>
+                  </div>
+                </Alert>
+              )}
               <FormField
                 control={form.control}
                 name="fromAddress"
@@ -187,6 +299,10 @@ export default function ProjectSettingsNotifications({
                         }
                       />
                     </FormLabel>
+                    <FormDescription>
+                      Dit adres wordt ook gebruikt als afzender van de
+                      login-e-mails.
+                    </FormDescription>
                     <FormControl>
                       {whitelistedEmails.length > 0 ? (
                         <WhitelistedEmailSelect

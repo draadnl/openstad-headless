@@ -7,8 +7,31 @@ const {
   readGlobalSettings,
   authClientDefaults,
 } = require('../../services/global-settings');
+const { loginSenderFromEmailConfig } = require('../../services/login-sender');
 
 let service = {};
+
+async function loadEmailConfig(project) {
+  if (!project) return undefined;
+  if (typeof project.getDataValue === 'function') {
+    const value = project.getDataValue('emailConfig');
+    if (value !== undefined) return value;
+  } else if (project.emailConfig !== undefined) {
+    return project.emailConfig;
+  }
+  if (!project.id) return undefined;
+  try {
+    const loaded = await db.Project.scope('includeEmailConfig').findByPk(
+      project.id,
+      { attributes: ['id', 'emailConfig'] }
+    );
+    return loaded?.getDataValue
+      ? loaded.getDataValue('emailConfig')
+      : loaded?.emailConfig;
+  } catch (e) {
+    return undefined;
+  }
+}
 
 function getClientDomains(apiDomain, project) {
   let domains = [apiDomain];
@@ -285,6 +308,17 @@ service.fetchClient = async function ({ authConfig, project }) {
 
 service.createClient = async function ({ authConfig, project }) {
   const globalDefaults = authClientDefaults(await readGlobalSettings());
+  const loginSender = loginSenderFromEmailConfig(
+    await loadEmailConfig(project)
+  );
+  if (loginSender) {
+    globalDefaults.fromEmail = loginSender.fromEmail;
+    if (loginSender.fromName) {
+      globalDefaults.fromName = loginSender.fromName;
+    } else {
+      delete globalDefaults.fromName;
+    }
+  }
   // sync only configuration that is used by the OpenStad auth server - compare updateConfig below
   let newConfig = {
     ...globalDefaults,
@@ -473,8 +507,20 @@ service.updateClient = async function ({ authConfig, project }) {
       }
     });
 
+    const loginSender = loginSenderFromEmailConfig(
+      await loadEmailConfig(project)
+    );
+    if (loginSender) {
+      newClientConfig.fromEmail = loginSender.fromEmail;
+      if (loginSender.fromName) newClientConfig.fromName = loginSender.fromName;
+    }
+
     let clientConfig = client.config;
     data.config = merge.recursive({}, clientConfig, newClientConfig);
+
+    if (loginSender && !loginSender.fromName) {
+      delete data.config.fromName;
+    }
 
     // update client
     let url = `${authConfig.serverUrlInternal}/api/admin/client/${clientId}`;

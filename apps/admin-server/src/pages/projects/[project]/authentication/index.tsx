@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
-import { WhitelistedEmailSelect } from '@/components/ui/whitelisted-email-select';
 import { useLastDefined } from '@/hooks/use-last-defined';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
 import { emptiedAuthEmail } from '@/lib/auth-email-check';
@@ -39,8 +38,7 @@ import pickBy from 'lodash/pickBy';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/router';
 import * as React from 'react';
-import { useState } from 'react';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -70,11 +68,6 @@ const authTypes = [
 const formSchema = z.object({
   authTypes: z.string().array().default([]),
   // An emptied field arrives as '', which `.optional()` does not allow.
-  fromEmail: z
-    .union([z.string().email('Geen geldig e-mailadres'), z.literal('')])
-    .optional(),
-  fromName: z.string().optional(),
-  // An emptied field arrives as '', which `.optional()` does not allow.
   contactEmail: z
     .union([z.string().email('Geen geldig e-mailadres'), z.literal('')])
     .optional(),
@@ -95,9 +88,9 @@ const formSchema = z.object({
     .optional(),
 });
 
-export default function ProjectAuthentication({
-  whitelistedEmails,
-}: WithWhitelistedEmailsProps) {
+export default function ProjectAuthentication(
+  _props: WithWhitelistedEmailsProps
+) {
   const router = useRouter();
   const { project } = router.query;
   const { data, updateProject } = useProject(['includeAuthConfig']);
@@ -105,8 +98,6 @@ export default function ProjectAuthentication({
   const defaults = useCallback(
     () => ({
       authTypes: data?.config?.auth?.provider?.openstad?.authTypes,
-      fromEmail: data?.config?.auth?.provider?.openstad?.config?.fromEmail,
-      fromName: data?.config?.auth?.provider?.openstad?.config?.fromName,
       contactEmail:
         data?.config?.auth?.provider?.openstad?.config?.contactEmail,
       defaultRoleId:
@@ -160,10 +151,6 @@ export default function ProjectAuthentication({
       throw new Error('Controleer de gemarkeerde velden.');
     }
     const values = formSchema.parse(form.getValues());
-    const sendsLoginLinks = values.authTypes.includes('Url');
-    const checked = sendsLoginLinks
-      ? values
-      : { ...values, fromEmail: undefined };
     const emptied = emptiedAuthEmail(
       authConfig ?? {
         ...loadedAuthConfig,
@@ -172,7 +159,7 @@ export default function ProjectAuthentication({
           (value) => value !== '' && value != null
         ),
       },
-      checked
+      values
     );
     if (emptied) throw new Error(emptied);
     let updatedConfig: {
@@ -181,8 +168,6 @@ export default function ProjectAuthentication({
           openstad: {
             authTypes: string[];
             config: {
-              fromEmail?: string;
-              fromName?: string;
               contactEmail?: string;
               defaultRoleId?: string;
               clientDisclaimerUrl?: string;
@@ -202,8 +187,6 @@ export default function ProjectAuthentication({
           openstad: {
             authTypes: values.authTypes,
             config: {
-              fromEmail: values.fromEmail,
-              fromName: values.fromName,
               contactEmail: values.contactEmail,
               defaultRoleId: values.defaultRoleId,
               clientDisclaimerUrl: values.clientDisclaimerUrl,
@@ -233,14 +216,6 @@ export default function ProjectAuthentication({
   }, [authConfig, loadedAuthConfig, form, updateProject]);
 
   useRegisterFormSave(form, save);
-
-  const [showEmailFields, setShowEmailFields] = useState(false);
-  useEffect(() => {
-    // data is not available right away
-    setShowEmailFields(
-      data?.config?.auth?.provider?.openstad?.authTypes?.includes('Url')
-    );
-  }, [data]);
 
   const infoDialogContents: { [key: string]: string } = {
     UniqueCode: 'Unieke code',
@@ -298,8 +273,6 @@ export default function ProjectAuthentication({
                                     <Checkbox
                                       checked={field.value?.includes(item.id)}
                                       onCheckedChange={(checked) => {
-                                        if (item.id == 'Url')
-                                          setShowEmailFields(checked === true);
                                         return checked
                                           ? field.onChange([
                                               ...(Array.isArray(field.value)
@@ -526,56 +499,6 @@ export default function ProjectAuthentication({
                     </section>
                   </div>
                 </div>
-
-                {showEmailFields ? (
-                  <>
-                    <Separator className="my-4" />
-                    <div>
-                      <FormLabel>
-                        Extra instellingen voor email login:
-                      </FormLabel>
-                    </div>
-
-                    <FormField
-                      control={form.control}
-                      name="fromEmail"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            Afzender adres van login e-mails
-                          </FormLabel>
-                          <FormControl>
-                            {whitelistedEmails.length > 0 ? (
-                              <WhitelistedEmailSelect
-                                field={field}
-                                whitelistedEmails={whitelistedEmails}
-                              />
-                            ) : (
-                              <Input placeholder="" {...field} />
-                            )}
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="fromName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            Naam van de afzender van login e-mails
-                          </FormLabel>
-                          <FormControl>
-                            <Input placeholder="" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </>
-                ) : null}
               </div>
             </Form>
           </div>
