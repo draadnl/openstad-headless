@@ -5,8 +5,8 @@ import { RenameResourceDialog } from '@/components/dialog-resource-rename';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PageLayout } from '@/components/ui/page-layout';
-import { searchTable, sortTable } from '@/components/ui/sortTable';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import { useClientOverview } from '@/hooks/use-client-overview';
 import { useProject } from '@/hooks/use-project';
 import { useWidgetDefinitions } from '@/hooks/use-widget-definitions';
 import { Widget, useWidgetsHook } from '@/hooks/use-widgets';
@@ -14,7 +14,7 @@ import { HasAccess } from '@/lib/hasAccess';
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import toast from 'react-hot-toast';
 
 export default function ProjectWidgets() {
@@ -29,17 +29,9 @@ export default function ProjectWidgets() {
     duplicate,
   } = useWidgetsHook(project as string);
 
-  const [data, setData] = useState(widgets);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const debouncedSearchTable = searchTable(setData, filterSearchType);
+  const { rows: data, state, patch, sortButton } = useClientOverview(widgets);
   const [bulkSelectActive, setBulkSelectActive] = useState<boolean>(false);
   const [selectedWidgets, setSelectedWidgets] = useState<number[]>([]);
-
-  useEffect(() => {
-    if (widgets) {
-      setData(widgets);
-    }
-  }, [widgets]);
 
   const sessionData = useContext(SessionContext);
 
@@ -142,7 +134,8 @@ export default function ProjectWidgets() {
             </p>
             <select
               className="p-2 rounded"
-              onChange={(e) => setFilterSearchType(e.target.value)}>
+              value={state.filterSearchType}
+              onChange={(e) => patch({ filterSearchType: e.target.value })}>
               <option value="">Alles</option>
               <option value="id">ID</option>
               <option value="type">Widget</option>
@@ -154,9 +147,8 @@ export default function ProjectWidgets() {
               type="text"
               className="p-2 rounded"
               placeholder="Zoeken..."
-              onChange={(e) =>
-                debouncedSearchTable(e.target.value, data, widgets)
-              }
+              value={state.searchTerm}
+              onChange={(e) => patch({ searchTerm: e.target.value })}
             />
           </div>
 
@@ -170,32 +162,16 @@ export default function ProjectWidgets() {
               }}>
               {bulkSelectActive && <ListHeading />}
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) => setData(sortTable('id', e, data))}>
-                  ID
-                </button>
+                <button {...sortButton('id')}>ID</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) => setData(sortTable('type', e, data))}>
-                  Widget
-                </button>
+                <button {...sortButton('type')}>Widget</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex lg:col-span-1">
-                <button
-                  className="filter-button"
-                  onClick={(e) => setData(sortTable('date-added', e, data))}>
-                  Toegevoegd op
-                </button>
+                <button {...sortButton('date-added')}>Toegevoegd op</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex lg:col-span-1">
-                <button
-                  className="filter-button"
-                  onClick={(e) => setData(sortTable('date-modified', e, data))}>
-                  Gewijzigd op
-                </button>
+                <button {...sortButton('date-modified')}>Gewijzigd op</button>
               </ListHeading>
             </div>
             <ul className="admin-overview">

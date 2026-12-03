@@ -47,6 +47,22 @@ const sortFunctions = {
   score: (a: any, b: any) => b.score - a.score,
 };
 
+/** Sorts a copy of the list by a named sort function, ascending ('up') or reversed ('down'). */
+export const applySort = (
+  sortType: string,
+  direction: 'up' | 'down',
+  data: Array<any>
+) => {
+  const sortFunction = sortFunctions[sortType as keyof typeof sortFunctions];
+  if (!sortFunction) {
+    return data;
+  }
+  return [...data].sort((a: any, b: any) => {
+    const result = sortFunction(a, b);
+    return direction === 'up' ? result : -result;
+  });
+};
+
 export const sortTable = (
   sortType: string,
   el: React.MouseEvent<HTMLElement, MouseEvent>,
@@ -66,12 +82,7 @@ export const sortTable = (
 
   const direction = el.currentTarget.classList.contains('--up') ? 'up' : 'down';
 
-  const sortedWidgets = [...data].sort((a: any, b: any) => {
-    const result = sortFunction(a, b);
-    return direction === 'up' ? result : -result;
-  });
-
-  return sortedWidgets;
+  return applySort(sortType, direction, data);
 };
 
 export const searchTable = (

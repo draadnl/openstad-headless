@@ -1,13 +1,13 @@
 import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
 import { Button } from '@/components/ui/button';
 import { PageLayout } from '@/components/ui/page-layout';
-import { searchTable, sortTable } from '@/components/ui/sortTable';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import { useClientOverview } from '@/hooks/use-client-overview';
 import useTags from '@/hooks/use-tags';
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import toast from 'react-hot-toast';
 
 export default function ProjectTags({ preset }: { preset?: string }) {
@@ -20,32 +20,26 @@ export default function ProjectTags({ preset }: { preset?: string }) {
     isGlobal
   );
 
-  const [filterData, setFilterData] = useState(data);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const debouncedSearchTable = searchTable(setFilterData, filterSearchType);
+  const startData = useMemo(
+    () =>
+      [...(data || [])].sort((a: any, b: any) => {
+        const aType = a.type ?? '';
+        const bType = b.type ?? '';
+        if (aType < bType) return -1;
+        if (aType > bType) return 1;
+        if (a.name < b.name) return -1;
+        if (a.name > b.name) return 1;
+        return 0;
+      }),
+    [data]
+  );
 
-  useEffect(() => {
-    let loadedTags = (data || []) as {
-      id: number;
-      name: string;
-      type?: string;
-    }[];
-
-    const filterStartData = loadedTags?.sort((a, b) => {
-      const aType = a.type ?? '';
-      const bType = b.type ?? '';
-
-      if (aType < bType) return -1;
-      if (aType > bType) return 1;
-
-      if (a.name < b.name) return -1;
-      if (a.name > b.name) return 1;
-
-      return 0;
-    });
-
-    setFilterData(filterStartData);
-  }, [data]);
+  const {
+    rows: filterData,
+    state,
+    patch,
+    sortButton,
+  } = useClientOverview(startData);
 
   const returnContent = (
     <div className="container py-6">
@@ -67,7 +61,8 @@ export default function ProjectTags({ preset }: { preset?: string }) {
           </p>
           <select
             className="p-2 rounded"
-            onChange={(e) => setFilterSearchType(e.target.value)}>
+            value={state.filterSearchType}
+            onChange={(e) => patch({ filterSearchType: e.target.value })}>
             <option value="">Alles</option>
             <option value="id">ID</option>
             <option value="name">Naam</option>
@@ -77,9 +72,8 @@ export default function ProjectTags({ preset }: { preset?: string }) {
             type="text"
             className="p-2 rounded"
             placeholder="Zoeken..."
-            onChange={(e) =>
-              debouncedSearchTable(e.target.value, filterData, data)
-            }
+            value={state.searchTerm}
+            onChange={(e) => patch({ searchTerm: e.target.value })}
           />
         </div>
       </div>
@@ -87,39 +81,19 @@ export default function ProjectTags({ preset }: { preset?: string }) {
       <div className="p-6 bg-white rounded-md clear-right">
         <div className="grid grid-cols-1 lg:grid-cols-7 items-center py-2 px-2 border-b border-border">
           <ListHeading className="hidden lg:flex truncate">
-            <button
-              className="filter-button"
-              onClick={(e) => setFilterData(sortTable('id', e, filterData))}>
-              ID
-            </button>
+            <button {...sortButton('id')}>ID</button>
           </ListHeading>
           <ListHeading className="hidden lg:flex truncate">
-            <button
-              className="filter-button"
-              onClick={(e) => setFilterData(sortTable('seqnr', e, filterData))}>
-              Volgorde
-            </button>
+            <button {...sortButton('seqnr')}>Volgorde</button>
           </ListHeading>
           <ListHeading className="flex truncate">
-            <button
-              className="filter-button"
-              onClick={(e) => setFilterData(sortTable('name', e, filterData))}>
-              Naam
-            </button>
+            <button {...sortButton('name')}>Naam</button>
           </ListHeading>
           <ListHeading className="hidden lg:flex truncate">
-            <button
-              className="filter-button"
-              onClick={(e) => setFilterData(sortTable('type', e, filterData))}>
-              Type
-            </button>
+            <button {...sortButton('type')}>Type</button>
           </ListHeading>
           <ListHeading className="hidden lg:flex truncate">
-            <button
-              className="filter-button"
-              onClick={(e) =>
-                setFilterData(sortTable('addToNewResources', e, filterData))
-              }>
+            <button {...sortButton('addToNewResources')}>
               Voeg toe aan nieuwe resources
             </button>
           </ListHeading>

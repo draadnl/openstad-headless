@@ -3,19 +3,23 @@ import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
 import useComments from '@/hooks/use-comments';
+import {
+  COMMENT_PAGE_SIZES,
+  toResourceOptions,
+  useCommentsOverviewState,
+} from '@/hooks/use-comments-overview-state';
+import { useClampPage, useFetchReady } from '@/hooks/use-overview-state';
 import useResources from '@/hooks/use-resources';
 import { exportComments } from '@/lib/export-helpers/comments-export';
 import { getSentimentLabel } from '@/lib/sentiment-labels';
 import { Paginator } from '@openstad-headless/ui/src';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useDebouncedValue } from 'rooks';
 
 import { Button } from '../../../../components/ui/button';
 import { PageLayout } from '../../../../components/ui/page-layout';
-
-type SortDirection = 'asc' | 'desc';
 
 const COMMENT_SORT_MAP: Record<string, string> = {
   id: 'id',
@@ -40,25 +44,38 @@ export default function ProjectComments() {
   const router = useRouter();
   const { project } = router.query;
 
-  const [page, setPage] = useState(0);
+  const { data: resources, isLoading: resourcesLoading } = useResources(
+    project as string
+  );
+  const allResources = useMemo(
+    () =>
+      toResourceOptions({
+        data: resources,
+        isLoading: resourcesLoading || !project,
+      }),
+    [resources, resourcesLoading, project]
+  );
+
+  const [overview, patchOverview, hydrated] =
+    useCommentsOverviewState(allResources);
+  const {
+    page,
+    pageLimit,
+    filterSearchType,
+    searchTerm,
+    sortField,
+    sortDirection,
+    activeResource,
+  } = overview;
   const [totalPages, setTotalPages] = useState(0);
-  const [pageLimit, setPageLimit] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortField, setSortField] = useState<string>('createdAt');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [selectedItems, setSelectedItems] = useState<number[]>([]);
-  const [activeResource, setActiveResource] = useState('0');
-  const [allResources, setAllResources] = useState<
-    { id: number; name: string }[]
-  >([]);
   const [apiSearchTerm] = useDebouncedValue(searchTerm, 400);
-  const activeResourceId =
-    activeResource !== '0' ? activeResource.split(' - ')[0] : '0';
+  const ready = useFetchReady(hydrated, searchTerm, apiSearchTerm, project);
+  const activeResourceId = activeResource;
 
   const { data, pagination, removeComment, fetchAll } = useComments(
-    project as string,
+    ready ? (project as string) : undefined,
     '?includeAllComments=1&includeVoteCount=1&includeTags',
     true,
     page,
@@ -74,7 +91,6 @@ export default function ProjectComments() {
       resourceId: activeResourceId,
     }
   );
-  const { data: resources } = useResources(project as string);
   const [comments, setComments] = useState<any[]>([]);
   const [nestedComments, setNestedComments] = useState<any[]>([]);
 
@@ -147,35 +163,17 @@ export default function ProjectComments() {
     setNestedComments(nested);
   }, [comments]);
 
-  useEffect(() => {
-    setPage(0);
-  }, [apiSearchTerm, filterSearchType, activeResourceId]);
-
-  useEffect(() => {
-    if (!!resources) {
-      const resourceArray = resources.map((resource: any) => {
-        const title =
-          resource?.title && resource.title.length > 50
-            ? `${resource.title.slice(0, 50)}...`
-            : resource?.title || '';
-        return {
-          id: resource.id,
-          name: title,
-        };
-      });
-
-      setAllResources(resourceArray);
-    }
-  }, [resources]);
+  useClampPage(page, totalPages, (last) => patchOverview({ page: last }));
 
   const handleSort = (field: string) => {
     if (field === sortField) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      patchOverview({
+        sortDirection: sortDirection === 'asc' ? 'desc' : 'asc',
+        page: 0,
+      });
     } else {
-      setSortField(field);
-      setSortDirection('desc');
+      patchOverview({ sortField: field, sortDirection: 'desc', page: 0 });
     }
-    setPage(0);
   };
 
   const getSortButtonClass = (field: string) => {
@@ -311,12 +309,16 @@ export default function ProjectComments() {
               <select
                 className="h-10 max-w-[300px] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 value={activeResource}
-                onChange={(e) => setActiveResource(e.target.value)}>
+                onChange={(e) =>
+                  patchOverview({ activeResource: e.target.value, page: 0 })
+                }>
                 <option value="0">Filter inzendingen op resource</option>
                 {allResources?.map((resource: any) => (
                   <option
                     key={resource.id}
-                    value={`${resource.id} - ${resource.name}`}>{`${resource.id} - ${resource.name}`}</option>
+                    value={String(
+                      resource.id
+                    )}>{`${resource.id} - ${resource.name}`}</option>
                 ))}
               </select>
               <Button
@@ -374,7 +376,12 @@ export default function ProjectComments() {
                 <select
                   className="p-2 rounded"
                   value={filterSearchType}
-                  onChange={(e) => setFilterSearchType(e.target.value)}>
+                  onChange={(e) =>
+                    patchOverview({
+                      filterSearchType: e.target.value,
+                      page: 0,
+                    })
+                  }>
                   <option value="">Alles</option>
                   <option value="id">Reactie ID</option>
                   <option value="resourceId">Inzending ID</option>
@@ -387,7 +394,9 @@ export default function ProjectComments() {
                   className="p-2 rounded"
                   placeholder="Zoeken..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) =>
+                    patchOverview({ searchTerm: e.target.value, page: 0 })
+                  }
                 />
               </div>
             </div>
@@ -479,7 +488,7 @@ export default function ProjectComments() {
                   <Paginator
                     page={page || 0}
                     totalPages={totalPages || 1}
-                    onPageChange={(newPage) => setPage(newPage)}
+                    onPageChange={(newPage) => patchOverview({ page: newPage })}
                   />
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-gray-600">
@@ -489,14 +498,16 @@ export default function ProjectComments() {
                       className="p-2 rounded border"
                       value={pageLimit}
                       onChange={(e) => {
-                        setPageLimit(Number(e.target.value));
-                        setPage(0);
+                        patchOverview({
+                          pageLimit: Number(e.target.value),
+                          page: 0,
+                        });
                       }}>
-                      <option value={10}>10</option>
-                      <option value={25}>25</option>
-                      <option value={50}>50</option>
-                      <option value={100}>100</option>
-                      <option value={250}>250</option>
+                      {COMMENT_PAGE_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
                     </select>
                     <span className="text-sm text-gray-500">
                       ({totalCount} totaal)

@@ -1,13 +1,13 @@
 import { SessionContext } from '@/auth-context';
 import { Button } from '@/components/ui/button';
 import { PageLayout } from '@/components/ui/page-layout';
-import { sortTable } from '@/components/ui/sortTable';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import { useClientOverview } from '@/hooks/use-client-overview';
 import { HasAccess } from '@/lib/hasAccess';
 import { Check, ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext } from 'react';
 import React from 'react';
 
 import projectListSwr from '../../hooks/use-project-list';
@@ -78,26 +78,40 @@ const applySearchFilter = (projects: any[], term: string, fieldKey: string) => {
   });
 };
 
+const filterProjects = (
+  projects: any[],
+  state: {
+    statusFilter: 'all' | 'ended' | 'active';
+    searchTerm: string;
+    filterSearchType: string;
+  }
+) =>
+  applySearchFilter(
+    applyStatusFilter(projects, state.statusFilter),
+    state.searchTerm,
+    state.filterSearchType
+  );
+
 export default function Projects() {
   const { data } = projectListSwr();
   const router = useRouter();
 
-  const [filterSearchType, setFilterSearchType] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'ended' | 'active'>(
-    'active'
+  const {
+    rows: displayData,
+    state,
+    patch,
+    sortButton,
+  } = useClientOverview(
+    data,
+    { statusFilter: 'active' as 'all' | 'ended' | 'active' },
+    {
+      filter: filterProjects,
+      validate: {
+        statusFilter: (v) => v === 'all' || v === 'ended' || v === 'active',
+      },
+    }
   );
-  const [searchTerm, setSearchTerm] = useState('');
-
-  const filteredData = useMemo(() => {
-    let result = applyStatusFilter(data, statusFilter);
-    return applySearchFilter(result, searchTerm, filterSearchType);
-  }, [data, statusFilter, searchTerm, filterSearchType]);
-
-  // Separate state for column sorting (sortTable mutates imperatively)
-  const [sortedData, setSortedData] = useState<any[] | null>(null);
-  useEffect(() => setSortedData(null), [filteredData]);
-
-  const displayData = sortedData ?? filteredData;
+  const { statusFilter } = state;
 
   const sessionData = useContext(SessionContext);
 
@@ -164,7 +178,7 @@ export default function Projects() {
                         ? 'border-border bg-gray-100 font-medium text-foreground'
                         : 'border-border text-muted-foreground hover:text-foreground hover:bg-gray-50'
                     }`}
-                    onClick={() => setStatusFilter(option.value)}>
+                    onClick={() => patch({ statusFilter: option.value })}>
                     {statusFilter === option.value && (
                       <Check size={14} strokeWidth={2.5} />
                     )}
@@ -178,11 +192,13 @@ export default function Projects() {
                 type="text"
                 className="px-4 py-2.5 text-sm rounded-md border border-border bg-white w-56"
                 placeholder="Zoeken..."
-                onChange={(e) => setSearchTerm(e.target.value)}
+                value={state.searchTerm}
+                onChange={(e) => patch({ searchTerm: e.target.value })}
               />
               <select
                 className="px-4 py-2.5 text-sm rounded-md border border-border bg-white w-36"
-                onChange={(e) => setFilterSearchType(e.target.value)}>
+                value={state.filterSearchType}
+                onChange={(e) => patch({ filterSearchType: e.target.value })}>
                 <option value="">Zoek alles</option>
                 {SEARCHABLE_FIELDS.map((field) => (
                   <option key={field.key} value={field.key}>
@@ -196,67 +212,25 @@ export default function Projects() {
           <div className="p-6 bg-white rounded-md clear-right">
             <div className="grid grid-cols-2 lg:grid-cols-8 items-center py-2 px-2 border-b border-border">
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setSortedData(sortTable('name', e, displayData))
-                  }>
-                  Projectnaam
-                </button>
+                <button {...sortButton('name')}>Projectnaam</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setSortedData(sortTable('issues', e, displayData))
-                  }>
-                  Problemen
-                </button>
+                <button {...sortButton('issues')}>Problemen</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setSortedData(sortTable('votesIsActive', e, displayData))
-                  }>
-                  Stemmen
-                </button>
+                <button {...sortButton('votesIsActive')}>Stemmen</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setSortedData(sortTable('commentsIsActive', e, displayData))
-                  }>
-                  Reacties
-                </button>
+                <button {...sortButton('commentsIsActive')}>Reacties</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setSortedData(sortTable('resources', e, displayData))
-                  }>
-                  Inzendingen
-                </button>
+                <button {...sortButton('resources')}>Inzendingen</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setSortedData(sortTable('endDate', e, displayData))
-                  }>
-                  Einddatum
-                </button>
+                <button {...sortButton('endDate')}>Einddatum</button>
               </ListHeading>
               <ListHeading className="hidden lg:flex">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setSortedData(sortTable('url', e, displayData))
-                  }>
-                  url
-                </button>
+                <button {...sortButton('url')}>url</button>
               </ListHeading>
             </div>
             <ul>

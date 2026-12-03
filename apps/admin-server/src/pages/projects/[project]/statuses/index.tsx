@@ -1,13 +1,13 @@
 import { RemoveResourceDialog } from '@/components/dialog-resource-remove';
 import { Button } from '@/components/ui/button';
 import { PageLayout } from '@/components/ui/page-layout';
-import { searchTable, sortTable } from '@/components/ui/sortTable';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import { useClientOverview } from '@/hooks/use-client-overview';
 import useStatuses from '@/hooks/use-statuses';
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import toast from 'react-hot-toast';
 
 export default function ProjectStatuses() {
@@ -16,13 +16,12 @@ export default function ProjectStatuses() {
 
   const { data, isLoading, removeStatus } = useStatuses(project as string);
 
-  const [filterData, setFilterData] = useState(data);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const debouncedSearchTable = searchTable(setFilterData, filterSearchType);
-
-  useEffect(() => {
-    setFilterData(data);
-  }, [data]);
+  const {
+    rows: filterData,
+    state,
+    patch,
+    sortButton,
+  } = useClientOverview(data);
 
   if (!data) return null;
 
@@ -56,7 +55,8 @@ export default function ProjectStatuses() {
             </p>
             <select
               className="p-2 rounded"
-              onChange={(e) => setFilterSearchType(e.target.value)}>
+              value={state.filterSearchType}
+              onChange={(e) => patch({ filterSearchType: e.target.value })}>
               <option value="">Alles</option>
               <option value="id">ID</option>
               <option value="name">Naam</option>
@@ -65,9 +65,8 @@ export default function ProjectStatuses() {
               type="text"
               className="p-2 rounded"
               placeholder="Zoeken..."
-              onChange={(e) =>
-                debouncedSearchTable(e.target.value, filterData, data)
-              }
+              value={state.searchTerm}
+              onChange={(e) => patch({ searchTerm: e.target.value })}
             />
           </div>
 
@@ -79,40 +78,18 @@ export default function ProjectStatuses() {
                 gridTemplateColumns: '2rem 2fr 2fr 1fr 8rem',
               }}>
               <ListHeading className="truncate">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('id', e, filterData))
-                  }>
-                  ID
-                </button>
+                <button {...sortButton('id')}>ID</button>
               </ListHeading>
               <ListHeading className="truncate">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('name', e, filterData))
-                  }>
-                  Naam
-                </button>
+                <button {...sortButton('name')}>Naam</button>
               </ListHeading>
               <ListHeading className="truncate">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('addToNewResources', e, filterData))
-                  }>
+                <button {...sortButton('addToNewResources')}>
                   Voeg toe aan nieuwe resources
                 </button>
               </ListHeading>
               <ListHeading className="truncate">
-                <button
-                  className="filter-button"
-                  onClick={(e) =>
-                    setFilterData(sortTable('canLike', e, filterData))
-                  }>
-                  Liken toegestaan
-                </button>
+                <button {...sortButton('canLike')}>Liken toegestaan</button>
               </ListHeading>
               <ListHeading className="truncate">Acties</ListHeading>
             </div>

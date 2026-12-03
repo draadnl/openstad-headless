@@ -7,8 +7,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PageLayout } from '@/components/ui/page-layout';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import {
+  useClampPage,
+  useFetchReady,
+  useOverviewState,
+} from '@/hooks/use-overview-state';
 import useUniqueCodes from '@/hooks/use-unique-codes';
 import { exportToXLSX } from '@/lib/export-helpers/xlsx-export';
+import { isOneOf, isPageIndex } from '@/lib/overview-state';
 import { Paginator } from '@openstad-headless/ui/src';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -19,18 +25,38 @@ import { useDebouncedValue } from 'rooks';
 
 type SortDirection = 'ASC' | 'DESC';
 
+export const UNIQUE_CODE_PAGE_SIZES: (number | 'all')[] = [
+  50,
+  100,
+  250,
+  500,
+  1000,
+  'all',
+];
+
 export default function ProjectCodes() {
   const router = useRouter();
   const { project } = router.query;
 
-  const [page, setPage] = useState(0);
-  const [pageLimit, setPageLimit] = useState<number | 'all'>(50);
+  const [overview, patchOverview, hydrated] = useOverviewState(
+    {
+      page: 0,
+      pageLimit: 50 as number | 'all',
+      searchTerm: '',
+      sortField: 'id',
+      sortDirection: 'DESC' as SortDirection,
+    },
+    {
+      page: isPageIndex,
+      pageLimit: isOneOf(UNIQUE_CODE_PAGE_SIZES),
+      sortDirection: (v) => v === 'ASC' || v === 'DESC',
+    }
+  );
+  const { page, pageLimit, searchTerm, sortField, sortDirection } = overview;
   const [totalPages, setTotalPages] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
-  const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch] = useDebouncedValue(searchTerm, 400);
-  const [sortField, setSortField] = useState<string>('id');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('DESC');
+  const ready = useFetchReady(hydrated, searchTerm, debouncedSearch, project);
 
   const effectivePageSize = pageLimit === 'all' ? totalCount || 50 : pageLimit;
 
@@ -39,7 +65,7 @@ export default function ProjectCodes() {
     fetchAllUniqueCodes,
     resetUniqueCode,
   } = useUniqueCodes(
-    project as string,
+    ready ? (project as string) : undefined,
     page,
     effectivePageSize,
     debouncedSearch || undefined,
@@ -56,16 +82,16 @@ export default function ProjectCodes() {
     }
   }, [uniquecodes, pageLimit]);
 
-  useEffect(() => {
-    setPage(0);
-  }, [debouncedSearch, sortField, sortDirection]);
+  useClampPage(page, totalPages, (last) => patchOverview({ page: last }));
 
   function handleSort(field: string) {
     if (field === sortField) {
-      setSortDirection((d) => (d === 'ASC' ? 'DESC' : 'ASC'));
+      patchOverview({
+        sortDirection: sortDirection === 'ASC' ? 'DESC' : 'ASC',
+        page: 0,
+      });
     } else {
-      setSortField(field);
-      setSortDirection('DESC');
+      patchOverview({ sortField: field, sortDirection: 'DESC', page: 0 });
     }
   }
 
@@ -157,7 +183,9 @@ export default function ProjectCodes() {
                   className="p-2 rounded border"
                   placeholder="Zoek op code..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) =>
+                    patchOverview({ searchTerm: e.target.value, page: 0 })
+                  }
                 />
               </div>
             </div>
@@ -244,7 +272,9 @@ export default function ProjectCodes() {
                     <Paginator
                       page={page}
                       totalPages={totalPages}
-                      onPageChange={(newPage) => setPage(newPage)}
+                      onPageChange={(newPage) =>
+                        patchOverview({ page: newPage })
+                      }
                     />
                   )}
                   <div className="flex items-center gap-2">
@@ -256,15 +286,16 @@ export default function ProjectCodes() {
                       value={String(pageLimit)}
                       onChange={(e) => {
                         const val = e.target.value;
-                        setPageLimit(val === 'all' ? 'all' : Number(val));
-                        setPage(0);
+                        patchOverview({
+                          pageLimit: val === 'all' ? 'all' : Number(val),
+                          page: 0,
+                        });
                       }}>
-                      <option value={50}>50</option>
-                      <option value={100}>100</option>
-                      <option value={250}>250</option>
-                      <option value={500}>500</option>
-                      <option value={1000}>1000</option>
-                      <option value="all">Alles</option>
+                      {UNIQUE_CODE_PAGE_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size === 'all' ? 'Alles' : size}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>

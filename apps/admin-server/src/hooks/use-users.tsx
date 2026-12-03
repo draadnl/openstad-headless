@@ -17,6 +17,7 @@ export type UsersPaginationOptions = {
   uniqueByIdpUser?: boolean;
   excludeAnonymous?: boolean;
   hideMembersWithoutEmail?: boolean;
+  enabled?: boolean;
 };
 
 export type UsersPaginationMetadata = {
@@ -64,7 +65,7 @@ function useUsers(options?: UsersPaginationOptions) {
         : options?.pageSize,
   });
 
-  const usersSwr = useSWR(url);
+  const usersSwr = useSWR(options?.enabled === false ? null : url);
   const res = usersSwr.data;
   const data = res?.records ?? res;
   const metadata = res?.metadata;

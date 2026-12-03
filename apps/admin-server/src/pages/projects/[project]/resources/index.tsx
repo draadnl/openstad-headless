@@ -6,8 +6,13 @@ import { TagFilter } from '@/components/tag-filter';
 import { Checkbox } from '@/components/ui/checkbox';
 import InfoDialog from '@/components/ui/info-hover';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import { useClampPage, useFetchReady } from '@/hooks/use-overview-state';
 import useResourceMarkers from '@/hooks/use-resource-markers';
 import useResources from '@/hooks/use-resources';
+import {
+  RESOURCE_PAGE_SIZES,
+  useResourcesOverviewState,
+} from '@/hooks/use-resources-overview-state';
 import useTags from '@/hooks/use-tags';
 import { getRuntimeSpamFilterEnabled } from '@/lib/export-helpers/get-runtime-spam-flag';
 import { exportToXLSX } from '@/lib/export-helpers/xlsx-export';
@@ -23,8 +28,6 @@ import { useDebouncedValue } from 'rooks';
 
 import { Button } from '../../../../components/ui/button';
 import { PageLayout } from '../../../../components/ui/page-layout';
-
-type SortDirection = 'asc' | 'desc';
 
 const RESOURCE_SORT_MAP: Record<string, string> = {
   id: 'id',
@@ -103,32 +106,38 @@ const prepareDataForExport = (data: any[]) => {
   return allResources;
 };
 
+export { RESOURCE_PAGE_SIZES };
+
 export default function ProjectResources() {
   const router = useRouter();
   const { project } = router.query;
 
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [pageLimit, setPageLimit] = useState(10);
-  const [totalCount, setTotalCount] = useState(0);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortField, setSortField] = useState<string>('date-added');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
-  const [apiSearchTerm] = useDebouncedValue(searchTerm, 400);
-  const [filterTagId, setFilterTagId] = useState<number | null>(null);
-  const [selectedWidgets, setSelectedWidgets] = useState<number[]>([]);
   const { data: tags } = useTags(project as string);
-  const [view, setView] = useState<'list' | 'map'>('list');
+  const [overview, patchOverview, hydrated] = useResourcesOverviewState(tags);
+  const {
+    page,
+    pageLimit,
+    filterSearchType,
+    searchTerm,
+    sortField,
+    sortDirection,
+    filterTagId,
+    view,
+  } = overview;
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [apiSearchTerm] = useDebouncedValue(searchTerm, 400);
+  const ready = useFetchReady(hydrated, searchTerm, apiSearchTerm, project);
+  const [selectedWidgets, setSelectedWidgets] = useState<number[]>([]);
   const { data: markers } = useResourceMarkers(project as string, {
     searchTerm: apiSearchTerm || undefined,
     tags: filterTagId ? [filterTagId] : undefined,
-    enabled: view === 'map',
+    enabled: view === 'map' && ready,
   });
   const mapPoints = useMemo(() => toMapPoints(markers), [markers]);
 
   const { data, pagination, remove, duplicate, fetchAll } = useResources(
-    project as string,
+    ready ? (project as string) : undefined,
     false,
     page,
     pageLimit,
@@ -170,18 +179,17 @@ export default function ProjectResources() {
     }
   }, [pagination, pageLimit]);
 
-  useEffect(() => {
-    setPage(0);
-  }, [apiSearchTerm, filterSearchType, filterTagId]);
+  useClampPage(page, totalPages, (last) => patchOverview({ page: last }));
 
   const handleSort = (field: string) => {
     if (field === sortField) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      patchOverview({
+        sortDirection: sortDirection === 'asc' ? 'desc' : 'asc',
+        page: 0,
+      });
     } else {
-      setSortField(field);
-      setSortDirection('desc');
+      patchOverview({ sortField: field, sortDirection: 'desc', page: 0 });
     }
-    setPage(0);
   };
 
   const getSortButtonClass = (field: string) => {
@@ -246,7 +254,7 @@ export default function ProjectResources() {
                 <button
                   type="button"
                   aria-pressed={view === 'list'}
-                  onClick={() => setView('list')}
+                  onClick={() => patchOverview({ view: 'list' })}
                   className={`p-2 rounded text-sm ${
                     view === 'list' ? 'bg-white font-medium' : ''
                   }`}>
@@ -255,7 +263,7 @@ export default function ProjectResources() {
                 <button
                   type="button"
                   aria-pressed={view === 'map'}
-                  onClick={() => setView('map')}
+                  onClick={() => patchOverview({ view: 'map' })}
                   className={`p-2 rounded text-sm ${
                     view === 'map' ? 'bg-white font-medium' : ''
                   }`}>
@@ -325,7 +333,12 @@ export default function ProjectResources() {
                 <select
                   className="p-2 rounded"
                   value={filterSearchType}
-                  onChange={(e) => setFilterSearchType(e.target.value)}>
+                  onChange={(e) =>
+                    patchOverview({
+                      filterSearchType: e.target.value,
+                      page: 0,
+                    })
+                  }>
                   <option value="">Alles</option>
                   <option value="id">Stem ID</option>
                   <option value="title">Inzendingen</option>
@@ -338,12 +351,14 @@ export default function ProjectResources() {
                   className="p-2 rounded"
                   placeholder="Zoeken..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) =>
+                    patchOverview({ searchTerm: e.target.value, page: 0 })
+                  }
                 />
                 <TagFilter
                   tags={tags || []}
                   selectedTagId={filterTagId}
-                  onChange={setFilterTagId}
+                  onChange={(id) => patchOverview({ filterTagId: id, page: 0 })}
                 />
               </div>
             </div>
@@ -530,7 +545,7 @@ export default function ProjectResources() {
                   <Paginator
                     page={page || 0}
                     totalPages={totalPages || 1}
-                    onPageChange={(newPage) => setPage(newPage)}
+                    onPageChange={(newPage) => patchOverview({ page: newPage })}
                   />
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-gray-600">
@@ -540,14 +555,16 @@ export default function ProjectResources() {
                       className="p-2 rounded border"
                       value={pageLimit}
                       onChange={(e) => {
-                        setPageLimit(Number(e.target.value));
-                        setPage(0);
+                        patchOverview({
+                          pageLimit: Number(e.target.value),
+                          page: 0,
+                        });
                       }}>
-                      <option value={10}>10</option>
-                      <option value={25}>25</option>
-                      <option value={50}>50</option>
-                      <option value={100}>100</option>
-                      <option value={250}>250</option>
+                      {RESOURCE_PAGE_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>

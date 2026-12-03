@@ -9,20 +9,21 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ListHeading, Paragraph } from '@/components/ui/typography';
+import { useChoiceguideOverviewState } from '@/hooks/use-choiceguide-overview-state';
 import useChoiceGuideResults from '@/hooks/use-choiceguide-results';
+import { useFetchReady } from '@/hooks/use-overview-state';
+import { useClampPage } from '@/hooks/use-overview-state';
 import useUsers from '@/hooks/use-users';
 import { useWidgetsHook } from '@/hooks/use-widgets';
 import { exportChoiceGuideToCSV } from '@/lib/export-helpers/choiceguide-export';
 import { Paginator } from '@openstad-headless/ui/src';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useDebouncedValue } from 'rooks';
 
 import { Button } from '../../../../components/ui/button';
 import { PageLayout } from '../../../../components/ui/page-layout';
-
-type SortDirection = 'asc' | 'desc';
 
 const CHOICEGUIDE_SORT_MAP: Record<string, string> = {
   widgetId: 'widgetId',
@@ -42,30 +43,45 @@ export default function ProjectChoiceGuideResults() {
   const router = useRouter();
   const { project } = router.query;
 
-  const [selectedWidget, setSelectedWidget] = useState<any>(null);
-
-  const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const pageLimit = 100;
   const [resultsData, setResultsData] = useState<
     { createdAt: string; id?: string }[]
   >([]);
-  const [filterSearchType, setFilterSearchType] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [apiSearchTerm] = useDebouncedValue(searchTerm, 400);
-  const [sortField, setSortField] = useState('createdAt');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [selectedItems, setSelectedItems] = useState<number[]>([]);
-
-  const [activeWidget, setActiveWidget] = useState('0');
-  const [allWidgets, setAllWidgets] = useState<{ id: number; name: string }[]>(
-    []
-  );
 
   const { remove } = useChoiceGuideResults(project as string);
 
   const { data: usersData } = useUsers();
   const { data: widgetData } = useWidgetsHook(project as string);
+
+  const allWidgets = useMemo(() => {
+    if (!widgetData) return null;
+    return widgetData
+      .filter((widget: any) => widget?.type === 'choiceguide')
+      .map((widget: any) => ({ id: widget?.id, name: widget?.description }));
+  }, [widgetData]);
+
+  const [overview, patchOverview, hydrated] =
+    useChoiceguideOverviewState(allWidgets);
+  const {
+    page,
+    filterSearchType,
+    searchTerm,
+    sortField,
+    sortDirection,
+    activeWidget,
+  } = overview;
+  const [apiSearchTerm] = useDebouncedValue(searchTerm, 400);
+  const ready = useFetchReady(hydrated, searchTerm, apiSearchTerm, project);
+
+  const selectedWidget = useMemo(() => {
+    if (activeWidget === '0' || !widgetData) return null;
+    const ID = activeWidget.split(' - ')[0];
+    return (
+      widgetData.find((widget: any) => widget.id.toString() === ID) ?? null
+    );
+  }, [activeWidget, widgetData]);
 
   const [totalCount, setTotalCount] = useState(0);
 
@@ -129,6 +145,8 @@ export default function ProjectChoiceGuideResults() {
   };
 
   useEffect(() => {
+    if (!ready) return;
+    if (activeWidget !== '0' && !selectedWidget) return;
     fetchResults().then((results) => {
       if (results) {
         const data = results?.data || [];
@@ -146,52 +164,28 @@ export default function ProjectChoiceGuideResults() {
     filterSearchType,
     page,
     project,
+    ready,
     selectedWidget,
+    activeWidget,
     sortDirection,
     sortField,
   ]);
 
-  useEffect(() => {
-    setPage(0);
-  }, [apiSearchTerm, filterSearchType, selectedWidget]);
-
-  useEffect(() => {
-    if (!!widgetData) {
-      let widgets: { id: number; name: string }[] = [];
-
-      widgetData.forEach((widget: any) => {
-        if (widget?.type === 'choiceguide') {
-          widgets.push({
-            id: widget?.id,
-            name: widget?.description,
-          });
-        }
-      });
-
-      setAllWidgets(widgets);
-    }
-  }, [widgetData]);
+  useClampPage(page, totalPages, (last) => patchOverview({ page: last }));
 
   const selectClick = (value: any) => {
-    const ID = value !== '0' ? value?.split(' - ')[0] : '0';
-
-    setActiveWidget(value);
-
-    const selectedWidget = widgetData.find(
-      (widget: any) => widget.id.toString() === ID
-    );
-    setSelectedWidget(selectedWidget);
-    setPage(0);
+    patchOverview({ activeWidget: value, page: 0 });
   };
 
   const handleSort = (field: string) => {
     if (field === sortField) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      patchOverview({
+        sortDirection: sortDirection === 'asc' ? 'desc' : 'asc',
+        page: 0,
+      });
     } else {
-      setSortField(field);
-      setSortDirection('desc');
+      patchOverview({ sortField: field, sortDirection: 'desc', page: 0 });
     }
-    setPage(0);
   };
 
   const getSortButtonClass = (field: string) => {
@@ -294,7 +288,12 @@ export default function ProjectChoiceGuideResults() {
                 <select
                   className="p-2 rounded"
                   value={filterSearchType}
-                  onChange={(e) => setFilterSearchType(e.target.value)}>
+                  onChange={(e) =>
+                    patchOverview({
+                      filterSearchType: e.target.value,
+                      page: 0,
+                    })
+                  }>
                   <option value="">Alles</option>
                   <option value="id">Widget ID</option>
                   <option value="user">Gebruiker ID</option>
@@ -306,7 +305,9 @@ export default function ProjectChoiceGuideResults() {
                   className="p-2 rounded"
                   placeholder="Zoeken..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) =>
+                    patchOverview({ searchTerm: e.target.value, page: 0 })
+                  }
                 />
               </div>
             </div>
@@ -477,7 +478,7 @@ export default function ProjectChoiceGuideResults() {
                 <Paginator
                   page={page || 0}
                   totalPages={totalPages || 1}
-                  onPageChange={(newPage) => setPage(newPage)}
+                  onPageChange={(newPage) => patchOverview({ page: newPage })}
                 />
               )}
             </div>
