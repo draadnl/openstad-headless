@@ -16,6 +16,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
 import useAccessCodes from '@/hooks/use-access-codes';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/router';
 import React, { useCallback } from 'react';
@@ -91,7 +92,7 @@ export default function ProjectCodeCreate() {
                 event.preventDefault();
                 submit();
               }}
-              className="lg:w-3/4 grid grid-cols-2 gap-4">
+              className={SETTINGS_COLUMN}>
               <FormField
                 control={form.control}
                 name="accessCode"
@@ -105,7 +106,7 @@ export default function ProjectCodeCreate() {
                   </FormItem>
                 )}
               />
-              <Button className="w-fit col-span-full" type="submit">
+              <Button className="w-fit justify-self-start" type="submit">
                 Opslaan
               </Button>
             </form>

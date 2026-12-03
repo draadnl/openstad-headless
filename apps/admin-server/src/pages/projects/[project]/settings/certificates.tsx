@@ -23,6 +23,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/router';
 import * as React from 'react';
@@ -170,91 +171,91 @@ export default function ProjectSettingsCertificates() {
               <Heading size="xl">TLS Certificaat (SSL)</Heading>
               <Separator className="my-4" />
 
-              {/* Certificate Method */}
-              <FormField
-                control={form.control}
-                name="certificateMethod"
-                render={({ field }) => (
-                  <FormItem className="mb-6">
-                    <FormLabel>Certificaatmethode</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="max-w-md">
-                          <SelectValue placeholder="Kies methode" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="cert-manager">
-                          cert-manager (standaard)
-                        </SelectItem>
-                        <SelectItem value="external">
-                          Extern certificaat
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* External Certificate Config */}
-              {showExternalCertConfig && (
-                <>
-                  <FormField
-                    control={form.control}
-                    name="externalCertSlug"
-                    render={({ field }) => (
-                      <FormItem className="mb-6">
-                        <FormLabel>Certificaat slug (optioneel)</FormLabel>
+              <div className={SETTINGS_COLUMN}>
+                {/* Certificate Method */}
+                <FormField
+                  control={form.control}
+                  name="certificateMethod"
+                  render={({ field }) => (
+                    <FormItem className="mb-6">
+                      <FormLabel>Certificaatmethode</FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}>
                         <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="mijn-certificaat"
-                            className="max-w-md"
-                          />
+                          <SelectTrigger>
+                            <SelectValue placeholder="Kies methode" />
+                          </SelectTrigger>
                         </FormControl>
-                        <p className="text-sm text-gray-500 mt-1">
-                          Laat leeg voor automatische naamgeving.
-                        </p>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* Secret Name Display */}
-                  {secretName && (
-                    <div className="mb-6">
-                      <FormLabel>Secret naam</FormLabel>
-                      <div className="mt-2 p-3 bg-gray-50 rounded border border-gray-200">
-                        <code className="text-sm">{secretName}</code>
-                      </div>
-                    </div>
+                        <SelectContent>
+                          <SelectItem value="cert-manager">
+                            cert-manager (standaard)
+                          </SelectItem>
+                          <SelectItem value="external">
+                            Extern certificaat
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
                   )}
-                </>
-              )}
+                />
 
-              {/* Certificate Status — shown for both methods */}
-              <div className="mb-6">
-                <FormLabel>Huidige status</FormLabel>
-                <div className="mt-2">
-                  <CertStatusBadge state={certStatus} />
+                {/* External Certificate Config */}
+                {showExternalCertConfig && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="externalCertSlug"
+                      render={({ field }) => (
+                        <FormItem className="mb-6">
+                          <FormLabel>Certificaat slug (optioneel)</FormLabel>
+                          <FormControl>
+                            <Input {...field} placeholder="mijn-certificaat" />
+                          </FormControl>
+                          <p className="text-sm text-gray-500 mt-1">
+                            Laat leeg voor automatische naamgeving.
+                          </p>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {/* Secret Name Display */}
+                    {secretName && (
+                      <div className="mb-6">
+                        <FormLabel>Secret naam</FormLabel>
+                        <div className="mt-2 p-3 bg-gray-50 rounded border border-gray-200">
+                          <code className="text-sm">{secretName}</code>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* Certificate Status — shown for both methods */}
+                <div className="mb-6">
+                  <FormLabel>Huidige status</FormLabel>
+                  <div className="mt-2">
+                    <CertStatusBadge state={certStatus} />
+                  </div>
                 </div>
+
+                {/* Actions */}
+                {showExternalCertConfig && (
+                  <div className="flex gap-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleRetry}
+                      disabled={retryLoading || isLoading}>
+                      {retryLoading
+                        ? 'Bezig...'
+                        : 'Certificaat opnieuw controleren'}
+                    </Button>
+                  </div>
+                )}
               </div>
-
-              {/* Actions */}
-              {showExternalCertConfig && (
-                <div className="flex gap-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleRetry}
-                    disabled={retryLoading || isLoading}>
-                    {retryLoading
-                      ? 'Bezig...'
-                      : 'Certificaat opnieuw controleren'}
-                  </Button>
-                </div>
-              )}
             </div>
           </Form>
         </div>

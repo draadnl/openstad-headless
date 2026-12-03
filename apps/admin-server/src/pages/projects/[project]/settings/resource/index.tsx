@@ -26,6 +26,7 @@ import useStatuses from '@/hooks/use-statuses';
 import useTags from '@/hooks/use-tags';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
 import { YesNoSelect } from '@/lib/form-widget-helpers';
+import { SETTINGS_COLUMN, SETTINGS_PAIR } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/router';
 import * as React from 'react';
@@ -198,7 +199,7 @@ export default function ProjectSettingsResource() {
               afhankelijk van wat je wilt uitvragen voor dit project.
             </p>
             <br />
-            <div className="lg:w-fit grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className={SETTINGS_COLUMN}>
               <FormField
                 control={form.control}
                 name="canAddNewResources"
@@ -225,89 +226,95 @@ export default function ProjectSettingsResource() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="titleMinLength"
-                render={({ field }) => (
-                  <FormItem className="col-span-1">
-                    <FormLabel>Minimum lengte van de titel</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="10" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="titleMaxLength"
-                render={({ field }) => (
-                  <FormItem className="col-span-1">
-                    <FormLabel>Maximum lengte van de titel</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="50" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="summaryMinLength"
-                render={({ field }) => (
-                  <FormItem className="col-span-1">
-                    <FormLabel>Minimum lengte van de samenvatting</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="20" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="summaryMaxLength"
-                render={({ field }) => (
-                  <FormItem className="col-span-1">
-                    <FormLabel>Maximum lengte van de samenvatting</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="140" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="descriptionMinLength"
-                render={({ field }) => (
-                  <FormItem className="col-span-1">
-                    <FormLabel>Minimum lengte van de beschrijving</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="140" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="descriptionMaxLength"
-                render={({ field }) => (
-                  <FormItem className="col-span-1">
-                    <FormLabel>Maximum lengte van de beschrijving</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="5000" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className={SETTINGS_PAIR}>
+                <FormField
+                  control={form.control}
+                  name="titleMinLength"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Minimum lengte van de titel</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="10" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="titleMaxLength"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Maximum lengte van de titel</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="50" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className={SETTINGS_PAIR}>
+                <FormField
+                  control={form.control}
+                  name="summaryMinLength"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Minimum lengte van de samenvatting</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="20" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="summaryMaxLength"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Maximum lengte van de samenvatting</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="140" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className={SETTINGS_PAIR}>
+                <FormField
+                  control={form.control}
+                  name="descriptionMinLength"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Minimum lengte van de beschrijving</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="140" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="descriptionMaxLength"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Maximum lengte van de beschrijving</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="5000" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
               <FormField
                 control={form.control}
                 name="modbreakTitle"
                 render={({ field }) => (
-                  <FormItem className="col-span-1">
+                  <FormItem>
                     <FormLabel>Titel boven de officiële reactie</FormLabel>
                     <FormControl>
                       <Input
@@ -349,7 +356,7 @@ export default function ProjectSettingsResource() {
                 )}
               />
 
-              <div className="col-span-full md:col-span-1 flex flex-col gap-2">
+              <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium leading-none">
                   Standaard beeldverhouding voor bijsnijden
                 </p>

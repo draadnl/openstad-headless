@@ -26,6 +26,7 @@ import { Separator } from '@/components/ui/separator';
 import { Heading } from '@/components/ui/typography';
 import useArea from '@/hooks/use-areas';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN, SETTINGS_PAIR } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { defaultAddressSearchTexts } from '@openstad-headless/lib/address-search-texts';
 import { useRouter } from 'next/router';
@@ -174,52 +175,54 @@ export default function ProjectSettingsMap() {
             {!data ? (
               <p>Instellingen worden geladen...</p>
             ) : (
-              <div className="lg:w-2/3 grid grid-cols-1 lg:grid-cols-2 gap-x-4 gap-y-8">
-                <FormField
-                  control={form.control}
-                  name="minZoom"
-                  render={({ field }) => (
-                    <FormItem className="col-span-1">
-                      <FormLabel>
-                        Tot welk niveau mogen gebruikers uitzoomen?
-                        <InfoDialog content="Gebruik een waarde tussen 7 en 20 om het zoomniveau in te stellen. Bij niveau 7 is heel Nederland zichtbaar, terwijl niveau 20 het maximale detailniveau vertegenwoordigt, waarbij je kunt inzoomen tot individuele huizen." />
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min="7"
-                          max="20"
-                          placeholder="7"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              <div className={SETTINGS_COLUMN}>
+                <div className={SETTINGS_PAIR}>
+                  <FormField
+                    control={form.control}
+                    name="minZoom"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Tot welk niveau mogen gebruikers uitzoomen?
+                          <InfoDialog content="Gebruik een waarde tussen 7 en 20 om het zoomniveau in te stellen. Bij niveau 7 is heel Nederland zichtbaar, terwijl niveau 20 het maximale detailniveau vertegenwoordigt, waarbij je kunt inzoomen tot individuele huizen." />
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="7"
+                            max="20"
+                            placeholder="7"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="maxZoom"
-                  render={({ field }) => (
-                    <FormItem className="col-span-1">
-                      <FormLabel>
-                        Tot welk niveau mogen gebruikers inzoomen?
-                        <InfoDialog content="Gebruik een waarde tussen 7 en 20 om het zoomniveau in te stellen. Bij niveau 7 is heel Nederland zichtbaar, terwijl niveau 20 het maximale detailniveau vertegenwoordigt, waarbij je kunt inzoomen tot individuele huizen." />
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min="7"
-                          max="20"
-                          placeholder="20"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="maxZoom"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Tot welk niveau mogen gebruikers inzoomen?
+                          <InfoDialog content="Gebruik een waarde tussen 7 en 20 om het zoomniveau in te stellen. Bij niveau 7 is heel Nederland zichtbaar, terwijl niveau 20 het maximale detailniveau vertegenwoordigt, waarbij je kunt inzoomen tot individuele huizen." />
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="7"
+                            max="20"
+                            placeholder="20"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 <FormObjectSelectField
                   form={form}
@@ -273,8 +276,7 @@ export default function ProjectSettingsMap() {
                         borderBottomRightRadius: '5px',
                         marginTop: '10px',
                         fontSize: '13px',
-                      }}
-                      className="lg:w-full lg:col-span-2">
+                      }}>
                       <strong>Let op!</strong> Wanneer je een andere
                       kaartweergave kiest dan de &quot;Nederlandse Kaart&quot;,
                       en je hebt een Content Security Policy (CSP) ingesteld,
@@ -293,7 +295,7 @@ export default function ProjectSettingsMap() {
                     control={form.control}
                     name="customUrl"
                     render={({ field }) => (
-                      <FormItem className="col-span-1">
+                      <FormItem>
                         <FormLabel>Aangepaste URL</FormLabel>
                         <FormDescription>{`Voer de URL in voor de aangepaste kaartweergave. Bijvoorbeeld: https://example.com/tiles/{z}/{x}/{y}.png`}</FormDescription>
                         <FormControl>
@@ -312,7 +314,7 @@ export default function ProjectSettingsMap() {
                   control={form.control}
                   name="autoZoomAndCenter"
                   render={({ field }) => (
-                    <FormItem className="md:col-span-2">
+                    <FormItem>
                       <FormLabel>
                         Waarop moet de kaart automatisch centreren?
                       </FormLabel>
@@ -348,7 +350,7 @@ export default function ProjectSettingsMap() {
                   )}
                 />
 
-                <div className="md:col-span-2">
+                <div>
                   <Heading size="lg">Teksten voor zoeken op adres</Heading>
                   <FormDescription>
                     Deze meldingen worden getoond bij het zoeken op postcode en
@@ -362,7 +364,7 @@ export default function ProjectSettingsMap() {
                   control={form.control}
                   name="addressSearchFoundText"
                   render={({ field }) => (
-                    <FormItem className="md:col-span-2">
+                    <FormItem>
                       <FormLabel>Melding bij een gevonden adres</FormLabel>
                       <FormDescription>
                         {
@@ -381,7 +383,7 @@ export default function ProjectSettingsMap() {
                   control={form.control}
                   name="addressSearchNotFoundText"
                   render={({ field }) => (
-                    <FormItem className="md:col-span-2">
+                    <FormItem>
                       <FormLabel>
                         Melding wanneer geen adres is gevonden
                       </FormLabel>
@@ -397,7 +399,7 @@ export default function ProjectSettingsMap() {
                   control={form.control}
                   name="addressSearchErrorText"
                   render={({ field }) => (
-                    <FormItem className="md:col-span-2">
+                    <FormItem>
                       <FormLabel>
                         Melding wanneer het opzoeken van een adres mislukt
                       </FormLabel>
@@ -413,7 +415,7 @@ export default function ProjectSettingsMap() {
                   control={form.control}
                   name="addressSearchOutsideAreaText"
                   render={({ field }) => (
-                    <FormItem className="md:col-span-2">
+                    <FormItem>
                       <FormLabel>
                         Melding wanneer het adres buiten het gebied ligt
                       </FormLabel>

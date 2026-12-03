@@ -29,6 +29,7 @@ import useNotificationTemplate from '@/hooks/use-notification-template';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
 import { YesNoSelect } from '@/lib/form-widget-helpers';
 import { EditFieldProps } from '@/lib/form-widget-helpers/EditFieldProps';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Switch from '@radix-ui/react-switch';
 import cloneDeep from 'lodash/cloneDeep';
@@ -239,12 +240,12 @@ export default function ProjectSettingsUsers(
               <Form {...usersForm} className="p-6 bg-white rounded-md">
                 <Heading size="xl">Archivering</Heading>
                 <Separator className="my-4" />
-                <div className="w-5/6 grid grid-cols-1 lg:grid-cols-1 gap-x-4 gap-y-8">
+                <div className={SETTINGS_COLUMN}>
                   <FormField
                     control={usersForm.control}
                     name="canCreateNewUsers"
                     render={({ field }) => (
-                      <FormItem className="col-span-1">
+                      <FormItem>
                         <FormLabel>
                           Nieuwe gebruikers kunnen worden aangemaakt
                         </FormLabel>
@@ -274,7 +275,7 @@ export default function ProjectSettingsUsers(
                 <Form {...anonymizeForm}>
                   <Heading size="xl">Anonimiseer gebruikers</Heading>
                   <Separator className="my-4" />
-                  <div className="space-y-4 lg:w-1/2">
+                  <div className={SETTINGS_COLUMN}>
                     <FormField
                       control={anonymizeForm.control}
                       name="allowAnonymizeUsersAfterEndDate"

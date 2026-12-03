@@ -34,6 +34,7 @@ import {
   WithWhitelistedEmailsProps,
   withWhitelistedEmails,
 } from '@/lib/server-side-props-definition';
+import { SETTINGS_COLUMN } from '@/lib/settings-layout';
 import { zodResolver } from '@hookform/resolvers/zod';
 import pickBy from 'lodash/pickBy';
 import { X } from 'lucide-react';
@@ -272,18 +273,18 @@ export default function ProjectAuthentication({
                 authentificeren voor dit project.
               </p>
               <br />
-              <div className="space-y-6">
+              <div className={SETTINGS_COLUMN}>
                 <FormField
                   control={form.control}
                   name="authTypes"
                   render={() => (
-                    <FormItem className="col-span-full">
+                    <FormItem>
                       <div>
                         <FormLabel>
                           Toegestaande authenticatie methoden
                         </FormLabel>
                       </div>
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4">
                         {authTypes.map((item) => (
                           <FormField
                             key={item.id}
@@ -338,7 +339,7 @@ export default function ProjectAuthentication({
                   control={form.control}
                   name="contactEmail"
                   render={({ field }) => (
-                    <FormItem className="col-span-full">
+                    <FormItem>
                       <FormLabel>
                         E-mailadres voor contact en hulpvragen
                       </FormLabel>
@@ -354,7 +355,7 @@ export default function ProjectAuthentication({
                   control={form.control}
                   name="defaultRoleId"
                   render={({ field }) => (
-                    <FormItem className="col-span-full">
+                    <FormItem>
                       <FormLabel>
                         Welke rol krijgt een nieuwe gebruiker toegewezen?
                       </FormLabel>
@@ -380,7 +381,7 @@ export default function ProjectAuthentication({
                   control={form.control}
                   name="cssUrl"
                   render={({ field }) => (
-                    <FormItem className="col-span-full">
+                    <FormItem>
                       <FormLabel>
                         CSS url voor de authenticatie omgeving
                       </FormLabel>
@@ -396,7 +397,7 @@ export default function ProjectAuthentication({
                   control={form.control}
                   name="clientDisclaimerUrl"
                   render={({ field }) => (
-                    <FormItem className="col-span-full">
+                    <FormItem>
                       <FormLabel>
                         Privacyverklaring URL voor de authenticatie omgeving
                       </FormLabel>
@@ -412,7 +413,7 @@ export default function ProjectAuthentication({
                   control={form.control}
                   name="clientDisclaimerText"
                   render={({ field }) => (
-                    <FormItem className="col-span-full">
+                    <FormItem>
                       <FormLabel>Linktekst voor de privacyverklaring</FormLabel>
                       <FormControl>
                         <Input placeholder="privacyverklaring" {...field} />
@@ -427,8 +428,8 @@ export default function ProjectAuthentication({
                   )}
                 />
 
-                <div className="col-span-full grid-cols-2 grid gap-4">
-                  <div className="col-span-full md:col-span-1 flex flex-col">
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="flex flex-col">
                     <ImageUploader
                       form={form}
                       project={project as string}
@@ -447,7 +448,7 @@ export default function ProjectAuthentication({
                     />
                   </div>
 
-                  <div className="col-span-full md:col-span-1 flex flex-col">
+                  <div className="flex flex-col">
                     <ImageUploader
                       form={form}
                       project={project as string}
@@ -468,11 +469,11 @@ export default function ProjectAuthentication({
                     />
                   </div>
 
-                  <div className="col-span-full md:col-span-1 flex flex-col my-2">
+                  <div className="flex flex-col">
                     <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                       Geüploade logo
                     </label>
-                    <section className="grid col-span-full grid-cols-3 gap-x-4 gap-y-8 ">
+                    <section className="grid grid-cols-3 gap-x-4 gap-y-8 ">
                       {!!form.watch('logo') && (
                         <div style={{ position: 'relative' }}>
                           <img
@@ -496,11 +497,11 @@ export default function ProjectAuthentication({
                     </section>
                   </div>
 
-                  <div className="col-span-full md:col-span-1 flex flex-col my-2">
+                  <div className="flex flex-col">
                     <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                       Geüploade favicon
                     </label>
-                    <section className="grid col-span-full grid-cols-3 gap-x-4 gap-y-8 ">
+                    <section className="grid grid-cols-3 gap-x-4 gap-y-8 ">
                       {!!form.watch('favicon') && (
                         <div style={{ position: 'relative' }}>
                           <img

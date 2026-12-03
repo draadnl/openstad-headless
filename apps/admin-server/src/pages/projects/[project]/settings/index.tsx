@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
+import { SETTINGS_COLUMN, SETTINGS_WIDE } from '@/lib/settings-layout';
 import { validateProjectNumber } from '@/lib/validateProjectNumber';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Switch from '@radix-ui/react-switch';
@@ -348,12 +349,12 @@ export default function ProjectSettings() {
                 <Form {...form}>
                   <Heading size="xl">Projectinformatie</Heading>
                   <Separator className="my-4" />
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-8">
+                  <div className={SETTINGS_COLUMN}>
                     <FormField
                       control={form.control}
                       name="name"
                       render={({ field }) => (
-                        <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                        <FormItem className="flex flex-col">
                           <FormLabel>Projectnaam</FormLabel>
                           <FormControl>
                             <Input placeholder="Naam" {...field} />
@@ -373,7 +374,7 @@ export default function ProjectSettings() {
                       control={form.control}
                       name="projectToggle"
                       render={({ field }) => (
-                        <FormItem className="col-span-1">
+                        <FormItem>
                           <FormLabel>
                             Wil je een website voor dit project?
                           </FormLabel>
@@ -396,7 +397,7 @@ export default function ProjectSettings() {
                         control={form.control}
                         name="url"
                         render={({ field }) => (
-                          <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                          <FormItem className="flex flex-col">
                             <FormLabel>Project URL</FormLabel>
                             <em className="text-xs">
                               Let op: voer de URL in zonder https:// ervoor,
@@ -423,7 +424,7 @@ export default function ProjectSettings() {
                         render={function ({ field }) {
                           setBasicAuthActive(field.value ?? false);
                           return (
-                            <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                            <FormItem className="flex flex-col">
                               <FormLabel>
                                 Wil je de website beveiligen met een wachtwoord?
                               </FormLabel>
@@ -451,7 +452,7 @@ export default function ProjectSettings() {
                           control={form.control}
                           name="password"
                           render={({ field }) => (
-                            <FormItem className="col-span-full md:col-span-1 flex flex-col">
+                            <FormItem className="flex flex-col">
                               <FormLabel>Wachtwoord</FormLabel>
                               <FormControl>
                                 <Input placeholder="Wachtwoord" {...field} />
@@ -463,7 +464,7 @@ export default function ProjectSettings() {
                       </>
                     ) : null}
                     {isSubmitting && showUrl && !!form.watch('url') && (
-                      <p className="col-span-full text-sm text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Het aanmaken van de website kan enkele minuten duren.
                         Laat dit venster open.
                       </p>
@@ -476,7 +477,7 @@ export default function ProjectSettings() {
               <div className={'p-6 bg-white rounded-md'}>
                 <Heading size={'xl'}>Content-Security-Policy header</Heading>
                 <Separator className="my-4" />
-                <div className="space-y-4">
+                <div className={SETTINGS_WIDE}>
                   <div>
                     Indien je gebruik wilt maken van de Content-Security-Policy
                     header, dan vind je hieronder de standaardheader die je kunt
@@ -599,7 +600,7 @@ export default function ProjectSettings() {
               <div className="p-6 bg-white rounded-md">
                 <Heading size="xl">Project beëindigen</Heading>
                 <Separator className="my-4" />
-                <div className="space-y-4">
+                <div className={SETTINGS_COLUMN}>
                   <div>
                     Wanneer je het project beëindigt, sluiten automatisch de
                     mogelijkheden om plannen in te dienen, reacties te plaatsen
@@ -624,7 +625,7 @@ export default function ProjectSettings() {
               <div className="p-6 bg-white rounded-md">
                 <Heading size="xl">Project archiveren</Heading>
                 <Separator className="my-4" />
-                <div className="space-y-4">
+                <div className={SETTINGS_COLUMN}>
                   <div>
                     Let op! Deze actie is <b>definitief</b> en
                     <b> kan niet ongedaan gemaakt worden</b>.
