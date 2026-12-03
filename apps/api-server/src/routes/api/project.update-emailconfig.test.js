@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 process.env.NODE_CONFIG_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -14,6 +14,7 @@ process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 const require = createRequire(import.meta.url);
 const db = require('../../db');
 const messageStreaming = require('../../services/message-streaming');
+const authSettings = require('../../util/auth-settings');
 const projectRouter = require('./project');
 
 const PROJECT_ID = 1;
@@ -83,5 +84,33 @@ describe('PUT project emailConfig', () => {
     expect(savedEmailConfig.styling.logo).toBe(
       'https://example.com/new-logo.png'
     );
+  });
+
+  it('syncs the notification sender after the record is saved', async () => {
+    const order = [];
+    const originalLoad = db.Project.scope;
+    const updateClient = vi.fn(async () => {
+      order.push(`sync(saved=${savedEmailConfig !== null})`);
+    });
+    const spies = {
+      providers: authSettings.providers,
+      config: authSettings.config,
+      adapter: authSettings.adapter,
+    };
+    authSettings.providers = async () => ['default'];
+    authSettings.config = async () => ({ provider: 'default' });
+    authSettings.adapter = async () => ({ service: { updateClient } });
+    try {
+      await request(createApp(admin))
+        .put(`/project/${PROJECT_ID}`)
+        .send({
+          emailConfig: { notifications: { fromAddress: 'new@example.com' } },
+        });
+    } finally {
+      Object.assign(authSettings, spies);
+      db.Project.scope = originalLoad;
+    }
+    expect(updateClient).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['sync(saved=true)']);
   });
 });

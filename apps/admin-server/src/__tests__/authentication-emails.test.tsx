@@ -58,8 +58,6 @@ const settle = () =>
 
 const STORED = {
   contactEmail: 'hulp@example.org',
-  fromEmail: 'noreply@example.org',
-  fromName: 'Gemeente',
 };
 
 describe('login e-mail addresses on the Authenticatie page', () => {
@@ -114,31 +112,31 @@ describe('login e-mail addresses on the Authenticatie page', () => {
   }
 
   it('stops a save that empties a stored address, and names the field', async () => {
-    typeInto('fromEmail', '');
+    typeInto('contactEmail', '');
     await settle();
     await save();
 
     expect(project.puts).toHaveLength(0);
     expect(controller.errorMessage).toBe(
-      '"Afzender adres van login e-mails" kan niet leeg worden opgeslagen. Vul een e-mailadres in.'
+      '"E-mailadres voor contact en hulpvragen" kan niet leeg worden opgeslagen. Vul een e-mailadres in.'
     );
   });
 
-  it('does not stop a save on the sender address once login links are turned off', async () => {
-    typeInto('fromEmail', '');
-    const loginLinks = Array.from(
-      container.querySelectorAll('button[role="checkbox"]')
-    ).find((box) =>
-      box.closest('div')?.textContent?.includes('E-mail een inloglink')
-    ) as HTMLButtonElement;
-    act(() => loginLinks.click());
-    await settle();
+  it('no longer shows the login sender fields', () => {
     expect(container.querySelector('input[name="fromEmail"]')).toBeNull();
+    expect(container.querySelector('input[name="fromName"]')).toBeNull();
+    expect(container.textContent).not.toContain('Afzender adres van login');
+  });
 
+  it('does not send the login sender fields when saving', async () => {
+    typeInto('clientDisclaimerText', 'Privacy');
+    await settle();
     await save();
 
-    expect(controller.errorMessage).toBeNull();
-    expect(project.puts.length).toBeGreaterThan(0);
+    const config = project.puts[0].auth.provider.openstad.config;
+    expect(config).not.toHaveProperty('fromEmail');
+    expect(config).not.toHaveProperty('fromName');
+    expect(config.contactEmail).toBe('hulp@example.org');
   });
 
   function rerender() {
@@ -153,7 +151,7 @@ describe('login e-mail addresses on the Authenticatie page', () => {
   }
 
   it('saves again before the refresh after a save has landed', async () => {
-    typeInto('fromName', 'Gemeente A');
+    typeInto('clientDisclaimerText', 'Tekst A');
     await settle();
     await save();
     expect(project.puts).toHaveLength(2);
@@ -163,15 +161,15 @@ describe('login e-mail addresses on the Authenticatie page', () => {
     };
     rerender();
     await settle();
-    typeInto('fromName', 'Gemeente B');
+    typeInto('clientDisclaimerText', 'Tekst B');
     await settle();
     await save();
 
     expect(controller.errorMessage).toBeNull();
     expect(project.puts).toHaveLength(4);
-    expect(project.puts[3].auth.provider.openstad.config.fromName).toBe(
-      'Gemeente B'
-    );
+    expect(
+      project.puts[3].auth.provider.openstad.config.clientDisclaimerText
+    ).toBe('Tekst B');
   });
 
   it('still refuses to save before the settings have loaded', async () => {
@@ -215,7 +213,7 @@ describe('login e-mail addresses on the Authenticatie page', () => {
     expect(controller.errorMessage).toBeNull();
     const sent = project.puts[0].auth.provider.openstad;
     expect(sent.authTypes).toEqual(['UniqueCode', 'Url']);
-    expect(sent.config.fromEmail).toBe('noreply@example.org');
+    expect(sent.config.contactEmail).toBe('hulp@example.org');
     expect(sent.config.clientDisclaimerText).toBe('Privacy');
   });
 
@@ -314,40 +312,11 @@ describe('login e-mail addresses on the Authenticatie page', () => {
     root = createRoot(container);
     rerender();
     await settle();
-    typeInto('fromName', 'Gemeente E');
+    typeInto('clientDisclaimerText', 'Tekst E');
     await settle();
     await save();
 
     expect(controller.errorMessage).toBeNull();
     expect(project.puts.length).toBeGreaterThan(0);
-  });
-
-  it('refuses an emptied sender address that the server kept', async () => {
-    const loginLinks = () =>
-      Array.from(container.querySelectorAll('button[role="checkbox"]')).find(
-        (box) =>
-          box.closest('div')?.textContent?.includes('E-mail een inloglink')
-      ) as HTMLButtonElement;
-    typeInto('fromEmail', '');
-    act(() => loginLinks().click());
-    await settle();
-    await save();
-    expect(project.puts).toHaveLength(2);
-
-    project.data = {
-      config: { auth: { provider: { openstad: { authTypes: [] } } } },
-    };
-    rerender();
-    await settle();
-    act(() => loginLinks().click());
-    await settle();
-    typeInto('fromName', 'Gemeente D');
-    await settle();
-    await save();
-
-    expect(controller.errorMessage).toBe(
-      '"Afzender adres van login e-mails" kan niet leeg worden opgeslagen. Vul een e-mailadres in.'
-    );
-    expect(project.puts).toHaveLength(2);
   });
 });

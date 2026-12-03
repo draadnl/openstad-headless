@@ -82,3 +82,200 @@ describe('service.validateAccessCode', () => {
     );
   });
 });
+
+describe('login sender in the auth client', () => {
+  const db = require('../../db');
+  const authSettings = require('../../util/auth-settings');
+
+  const NOTIFICATION_CONFIG = {
+    notifications: { fromAddress: 'noreply@client.nl', fromName: 'Client' },
+  };
+
+  const mockGlobals = () => {
+    vi.spyOn(db.GlobalSettings, 'findByPk').mockResolvedValue({
+      email: {
+        login: {
+          fromAddress: 'login@global.nl',
+          fromName: 'Global',
+          helpAddress: 'help@global.nl',
+        },
+      },
+      branding: { logo: 'https://global/logo.png' },
+    });
+    vi.spyOn(db.Project, 'findByPk').mockResolvedValue({ id: 1 });
+    vi.spyOn(authSettings, 'config').mockResolvedValue(authConfig);
+  };
+
+  const mockUpdateFetch = (clientConfig) =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+      if (options?.method === 'post') {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          authTypes: ['Url'],
+          requiredUserFields: ['name'],
+          twoFactorRoles: [],
+          config: clientConfig,
+        }),
+        { status: 200 }
+      );
+    });
+
+  const sentConfig = (fetchSpy) =>
+    JSON.parse(
+      fetchSpy.mock.calls.find(([, o]) => o?.method === 'post')[1].body
+    ).config;
+
+  const baseProject = { id: 7, name: 'P', config: {} };
+
+  it('pushes the notification sender over the client value', async () => {
+    const fetchSpy = mockUpdateFetch({
+      fromEmail: 'old@client.nl',
+      fromName: 'Old',
+      contactEmail: 'contact@client.nl',
+    });
+    await service.updateClient({
+      authConfig,
+      project: { ...baseProject, emailConfig: NOTIFICATION_CONFIG },
+    });
+    const sent = sentConfig(fetchSpy);
+    expect(sent.fromEmail).toBe('noreply@client.nl');
+    expect(sent.fromName).toBe('Client');
+    expect(sent.contactEmail).toBe('contact@client.nl');
+  });
+
+  it('removes the stale client name when the notification name is empty', async () => {
+    const fetchSpy = mockUpdateFetch({
+      fromEmail: 'old@client.nl',
+      fromName: 'Old',
+    });
+    await service.updateClient({
+      authConfig,
+      project: {
+        ...baseProject,
+        emailConfig: { notifications: { fromAddress: 'noreply@client.nl' } },
+      },
+    });
+    const sent = sentConfig(fetchSpy);
+    expect(sent.fromEmail).toBe('noreply@client.nl');
+    expect(sent).not.toHaveProperty('fromName');
+  });
+
+  it('removes the client name when the notification name is only spaces', async () => {
+    const fetchSpy = mockUpdateFetch({
+      fromEmail: 'old@client.nl',
+      fromName: 'Old',
+    });
+    await service.updateClient({
+      authConfig,
+      project: {
+        ...baseProject,
+        emailConfig: {
+          notifications: { fromAddress: 'noreply@client.nl', fromName: '   ' },
+        },
+      },
+    });
+    expect(sentConfig(fetchSpy)).not.toHaveProperty('fromName');
+  });
+
+  it('keeps the client value when the sender is unset', async () => {
+    const fetchSpy = mockUpdateFetch({
+      fromEmail: 'old@client.nl',
+      fromName: 'Old',
+    });
+    await service.updateClient({
+      authConfig,
+      project: {
+        ...baseProject,
+        emailConfig: { notifications: { fromAddress: '' } },
+      },
+    });
+    const sent = sentConfig(fetchSpy);
+    expect(sent.fromEmail).toBe('old@client.nl');
+    expect(sent.fromName).toBe('Old');
+  });
+
+  it('does not push the default api sender', async () => {
+    const apiConfig = require('config');
+    const fetchSpy = mockUpdateFetch({ fromEmail: 'old@client.nl' });
+    await service.updateClient({
+      authConfig,
+      project: {
+        ...baseProject,
+        emailConfig: {
+          notifications: { fromAddress: apiConfig.mail.from, fromName: 'X' },
+        },
+      },
+    });
+    expect(sentConfig(fetchSpy).fromEmail).toBe('old@client.nl');
+  });
+
+  it('loads emailConfig for a model whose getter throws', async () => {
+    const fetchSpy = mockUpdateFetch({ fromEmail: 'old@client.nl' });
+    const findByPk = vi.fn().mockResolvedValue({
+      getDataValue: () => NOTIFICATION_CONFIG,
+    });
+    vi.spyOn(db.Project, 'scope').mockReturnValue({ findByPk });
+    const project = {
+      ...baseProject,
+      getDataValue: () => undefined,
+      get emailConfig() {
+        throw new TypeError('column not loaded');
+      },
+    };
+    await service.updateClient({ authConfig, project });
+    expect(db.Project.scope).toHaveBeenCalledWith('includeEmailConfig');
+    expect(findByPk).toHaveBeenCalledWith(7, {
+      attributes: ['id', 'emailConfig'],
+    });
+    expect(sentConfig(fetchSpy).fromEmail).toBe('noreply@client.nl');
+  });
+
+  it('lets createClient prefer the notification sender over the defaults', async () => {
+    mockGlobals();
+    const fetchSpy = mockUpdateFetch({});
+    await service.createClient({
+      authConfig,
+      project: { ...baseProject, emailConfig: NOTIFICATION_CONFIG },
+    });
+    const body = JSON.parse(
+      fetchSpy.mock.calls.find(([, o]) => o?.method === 'post')[1].body
+    );
+    expect(body.config.fromEmail).toBe('noreply@client.nl');
+    expect(body.config.fromName).toBe('Client');
+    expect(body.config.contactEmail).toBe('help@global.nl');
+    expect(body.config.styling.logo).toBe('https://global/logo.png');
+  });
+
+  it('createClient takes no global name when the sender has no name', async () => {
+    mockGlobals();
+    const fetchSpy = mockUpdateFetch({});
+    await service.createClient({
+      authConfig,
+      project: {
+        ...baseProject,
+        emailConfig: { notifications: { fromAddress: 'noreply@client.nl' } },
+      },
+    });
+    const body = JSON.parse(
+      fetchSpy.mock.calls.find(([, o]) => o?.method === 'post')[1].body
+    );
+    expect(body.config.fromEmail).toBe('noreply@client.nl');
+    expect(body.config).not.toHaveProperty('fromName');
+  });
+
+  it('createClient keeps the global login defaults when the sender is unset', async () => {
+    mockGlobals();
+    const fetchSpy = mockUpdateFetch({});
+    await service.createClient({
+      authConfig,
+      project: { ...baseProject, emailConfig: {} },
+    });
+    const body = JSON.parse(
+      fetchSpy.mock.calls.find(([, o]) => o?.method === 'post')[1].body
+    );
+    expect(body.config.fromEmail).toBe('login@global.nl');
+    expect(body.config.fromName).toBe('Global');
+  });
+});

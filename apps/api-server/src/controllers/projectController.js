@@ -20,6 +20,7 @@ const checkHostStatus = require('../services/checkHostStatus');
 const projectsWithIssues = require('../services/projects-with-issues');
 const authSettings = require('../util/auth-settings');
 const hasRole = require('../lib/sequelize-authorization/lib/hasRole');
+const { isUnsetSender } = require('../services/login-sender');
 const messageStreaming = require('../services/message-streaming');
 const {
   normalizeConfigForOpenstadClientSync,
@@ -495,6 +496,7 @@ async function prepareDuplicationPayload(req, res, next) {
   req.body.config = req.body.config || {};
   let project = {
     config: req.body.config,
+    emailConfig: req.body.emailConfig,
   };
   try {
     project.name = project?.name || req.body?.name || '';
@@ -893,7 +895,19 @@ function serializeIssuesList(req, res, next) {
 // ----------------------------------------------------------------------------
 
 function viewProject(req, res, next) {
-  res.json(req.results);
+  const json = req.results.toJSON();
+  if (
+    req.query?.includeAuthConfig &&
+    req.query?.includeEmailConfig &&
+    hasRole(req.user, 'admin') &&
+    json &&
+    typeof json === 'object'
+  ) {
+    json.notificationSenderIsUnset = isUnsetSender(
+      req.results.emailConfig?.notifications?.fromAddress
+    );
+  }
+  res.json(json);
 }
 
 async function updateAuthClients(req, res, next) {
@@ -1049,6 +1063,47 @@ async function syncCanCreateNewUsers(req, res, next) {
     }
   } catch (err) {
     console.log('[canCreateNewUsers] Could not sync auth client:', err.message);
+  }
+  return next();
+}
+
+async function syncNotificationSender(req, res, next) {
+  if (!hasRole(req.user, 'admin')) return next();
+  const notifications = req.body?.emailConfig?.notifications;
+  if (!notifications?.fromAddress && !notifications?.fromName) return next();
+
+  const project = req.results;
+  let providers = [];
+  try {
+    providers = await authSettings.providers({ project });
+  } catch (err) {
+    console.log(
+      '[notificationSender] Could not load auth providers:',
+      err.message
+    );
+  }
+
+  const syncedProviders = new Set();
+  for (let provider of providers) {
+    try {
+      let authConfig = await authSettings.config({
+        project,
+        useAuth: provider,
+      });
+      if (syncedProviders.has(authConfig.provider)) continue;
+      syncedProviders.add(authConfig.provider);
+      let adapter = await authSettings.adapter({ authConfig });
+      if (adapter.service.updateClient) {
+        await adapter.service.updateClient({ authConfig, project });
+      }
+    } catch (err) {
+      console.log(
+        '[notificationSender] Could not sync auth client for provider',
+        provider,
+        ':',
+        err.message
+      );
+    }
   }
   return next();
 }
@@ -1328,6 +1383,7 @@ module.exports = {
   updateAuthClients,
   updateProjectRecord,
   syncCanCreateNewUsers,
+  syncNotificationSender,
   publishProjectUpdateMessages,
   respondUpdatedProject,
   deleteProject,

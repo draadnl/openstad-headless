@@ -14,7 +14,7 @@ describe('emptiedAuthEmail', () => {
     );
     expect(
       emptiedAuthEmail({ fromEmail: 'noreply@example.org' }, { fromEmail: '' })
-    ).toContain('Afzender adres van login e-mails');
+    ).toBeUndefined();
   });
 
   it('lets an address that was never set stay empty, and a changed one through', () => {
