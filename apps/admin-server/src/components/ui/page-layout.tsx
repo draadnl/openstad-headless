@@ -1,4 +1,5 @@
 import { useProject } from '@/hooks/use-project';
+import { getDocsLink } from '@/lib/docs-links';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useState } from 'react';
@@ -45,20 +46,20 @@ export function PageLayout({
       <Sidenav narrow={hasProjectSidenav} />
       {hasProjectSidenav ? <SidenavProject /> : null}
       <section className="col-span-full w-full min-w-0">
-        <header className="h-fit md:h-24 flex flex-col justify-center border-b border-border sticky top-0 z-10 bg-background">
-          <div className="flex flex-col md:flex-row justify-between container p-6">
+        <header className="h-fit md:min-h-[6rem] flex flex-col justify-center border-b border-border sticky top-0 z-10 bg-background">
+          <div className="flex flex-col md:flex-row md:flex-wrap md:gap-4 justify-between container p-6">
             <div
               className={cn(
-                'flex flex-col items-stretch justify-center mb-4 md:mb-0',
+                'flex flex-col items-stretch justify-center min-w-0 mb-4 md:mb-0',
                 className
               )}>
-              <Heading size="2xl">
+              <Heading size="2xl" className="break-words">
                 {!!pageHeader ? pageHeader : projectName}
               </Heading>
               <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
-            <div className="flex flex-col md:flex-row md:items-center gap-4">
-              <SaveBar />
+            <div className="flex flex-col md:flex-row flex-wrap md:justify-end md:items-center md:ml-auto gap-4">
+              <SaveBar docsHref={getDocsLink(router.pathname)} />
               {action}
             </div>
           </div>
